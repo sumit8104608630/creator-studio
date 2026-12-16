@@ -1,8 +1,9 @@
 # AI Creator Studio — Project Context & Documentation
 
-> **Phase:** PRD Finalized — Ready for SADD Approval  
+> **Phase:** Software Architecture Design Document (SADD) Review  
 > **Primary PRD:** [PRD.md](./PRD.md) (v1.2 Finalized PRD Baseline)  
-> **Status:** PRD Finalized (16 December 2026) — **Awaiting Explicit Approval to Start Software Architecture Design Document (SADD)** *(No application code, migrations, or package installations have been started.)*
+> **Architecture Doc:** [SADD.md](./SADD.md) (v1.0 Architecture Baseline)  
+> **Status:** SADD Drafted (16 December 2026) — **Awaiting Explicit Approval Before Phase 1 Implementation** *(No application code, migrations, or package installations have been started.)*
 
 ---
 
@@ -12,13 +13,14 @@
 
 - **Core Architecture:** Platform-neutral content generation engine + modular AI provider adapters (`LLM`, `Image`, `TTS`, `STT`, optional `Video`) + Remotion/FFmpeg composition.
 - **First Publishing Integration:** Official Meta Instagram Platform APIs (Business/Creator accounts), always paired with manual download and copy-caption fallback.
-- **MVP Video Baseline:** Guaranteed end-to-end video creation using **animated still images + narration + licensed music + subtitles**, keeping AI-generated moving clips (`V10`) as an optional `P1` enhancement.
+- **MVP Video Baseline:** Guaranteed end-to-end video creation using **animated still images + ElevenLabs narration** (with background music, timed subtitles, and AI-generated moving clips deferred to future increments).
 
 ---
 
 ## Project Context Index (`./project-context/`)
 
-- **[PRD.md](./PRD.md)** — **Consolidated Authoritative PRD (v1.1)** synthesizing all approved decisions, workflows, requirements, and remaining open questions.
+- **[PRD.md](./PRD.md)** — **Consolidated Authoritative PRD (v1.2)** synthesizing all approved decisions, workflows, requirements, and release boundaries.
+- **[SADD.md](./SADD.md)** — **Software Architecture Design Document (v1.0)** defining system architecture, Raw SQL database design, APIs, HTTP-only cookie auth, worker pipeline, and local dev infrastructure.
 
 | Document | Purpose |
 | :--- | :--- |
