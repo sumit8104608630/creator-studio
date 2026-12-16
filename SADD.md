@@ -226,11 +226,11 @@ All routes reside behind `/api/v1/*` (proxied seamlessly from Next.js `/api/*`),
 ## 9. Authentication and Authorization (`AD-05`)
 
 1. **Registration & Email OTP (`A01`):**
-   - User submits email + password → API checks email uniqueness, hashes password (`argon2` or `bcrypt`), creates `users (is_verified = false)`, and calls `EmailMicroservice.sendOtp(email, 'register')`.
-   - User submits OTP → API calls `EmailMicroservice.verifyOtp(email, otp, 'register')`. Only on `verified = true` does API set `is_verified = true` (and create session or allow login).
+   - User submits email + password → API checks email uniqueness, hashes password (`argon2` or `bcrypt`), creates `users (is_verified = false)`, and calls `POST /api/send-otp` `{ email }`.
+   - User submits OTP → API verifies user exists with `is_verified = false`, calls `POST /api/verify-otp` `{ email, otp }`. Only on `{ success: true }` does API set `is_verified = true`.
 2. **Login & Forgot/Reset Password (`A02`):**
    - Login checks password hash + `is_verified === true`; returns generic `Invalid credentials` on mismatch without leaking whether email exists.
-   - Forgot Password calls `EmailMicroservice.sendOtp(email, 'reset_password')`; Reset Password verifies OTP via microservice, hashes new password, and **revokes all existing `user_sessions`** for that user.
+   - Forgot Password verifies user exists with `is_verified = true` and calls `POST /api/send-otp` `{ email }`. Reset Password requires `is_verified = true`, verifies OTP via `POST /api/verify-otp` `{ email, otp }`, hashes new password, and **revokes all existing `user_sessions`** for that user. *(Purpose-gating on `is_verified` prevents registration vs. password-reset OTP flow confusion because the microservice keys OTP by `email` only.)*
 3. **HTTP-Only Cookie Session Mechanics (`A03`):**
    - On login, backend generates a 256-bit cryptographically random session token, stores its **SHA-256 hash** (`token_hash`) + `expires_at` + `csrf_secret` in `user_sessions`, and sets cookie:
      - `HttpOnly: true` (inaccessible to JS/XSS)
@@ -364,11 +364,11 @@ sequenceDiagram
 
     U->>A: Register (email, password)
     A->>DB: Check unique email; insert user (is_verified=false)
-    A->>EM: POST /otp/send { email, purpose: "register" }
-    EM-->>U: Sends OTP Email
+    A->>EM: POST /api/send-otp { email }
+    EM-->>U: Sends OTP Email ({ success, message, expiresIn })
     U->>A: Submit Email + OTP
-    A->>EM: POST /otp/verify { email, otp, purpose: "register" }
-    EM-->>A: { verified: true }
+    A->>EM: POST /api/verify-otp { email, otp }
+    EM-->>A: { success: true, message }
     A->>DB: Update users.is_verified = true
     U->>A: Login (email, password)
     A->>DB: Verify password_hash & is_verified; insert user_sessions (token_hash)
@@ -383,7 +383,7 @@ sequenceDiagram
 | :--- | :--- | :--- | :--- |
 | **Google Gemini API (Pro)** | `P2` prompt plan, `P3` script, `P4` storyboard, `S05` caption, `P5`/`S02` images | Wrapped in `GeminiTextAdapter` & `GeminiImageAdapter` (`@google/genai`); model IDs from `.env` (`AD-11`). | Log tokens/images in `usage_records`; bounded retries on `429`/`5xx`; never leak API key. |
 | **ElevenLabs REST API** | `P6` per-scene English voiceover (`OD07`, `AD-04`) | Wrapped in `ElevenLabsTTSAdapter`; outputs MP3 saved immediately to disk + DB. | Cache every completed scene MP3 in `job_stages` + `media_assets` so render retries **never** re-bill trial characters. |
-| **Email OTP & Notification Microservice** | Registration OTP, Forgot/Reset Password OTP, Job complete/fail alerts | Wrapped in `EmailServiceClient` (`AD-11` contract pending exact URL/payload + dev mock toggle). | Timeout & retry guard; auth failures return safe error; job email failures logged without failing completed video renders. |
+| **Email OTP & Notification Microservice** | Registration OTP, Forgot/Reset Password OTP, Job complete/fail alerts | Wrapped in `EmailServiceClient` (`https://otp-microservise.vercel.app`): `GET /api/health`, `POST /api/send-otp` `{ email }`, `POST /api/verify-otp` `{ email, otp }`, `POST /api/send-email` `{ to, subject, html?, text? }` (+ dev-only `EMAIL_MOCK_MODE`). | Timeout & retry guard; auth failures return safe error; job email failures logged without failing completed video renders. |
 | **Meta Instagram Platform *(Phase 10)*** | OAuth (`I01`–`I03`), Container/Publish (`I04`–`I05`), Token lifecycle (`I13`) | Isolated behind `InstagramPublishingAdapter`; requires `OD13` signed HTTPS URLs + Meta Business Account. | `OUTCOME_UNCERTAIN` state (`Q08`) on timeout; manual download fallback always functional. |
 
 ---
