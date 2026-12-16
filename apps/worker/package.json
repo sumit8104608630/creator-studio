@@ -1,0 +1,24 @@
+{
+  "name": "@creatiq/worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/index.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@creatiq/shared": "0.1.0",
+    "bullmq": "^5.45.1",
+    "dotenv": "^16.4.7",
+    "ioredis": "^5.6.0",
+    "pg": "^8.14.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.10",
+    "@types/pg": "^8.11.11",
+    "tsx": "^4.19.3"
+  }
+}

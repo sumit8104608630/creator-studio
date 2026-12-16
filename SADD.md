@@ -1,17 +1,17 @@
-# AI Creator Studio — Software Architecture Design Document (SADD)
+# Creatiq (AI Creator Studio) — Software Architecture Design Document (SADD)
 
-**Version:** 1.0 (Finalized Architecture Baseline — Pre-Implementation Review)  
+**Version:** 1.1 (Approved Architecture Baseline — Ready for Phase 1)  
 **Date:** 16 December 2026  
 **Source of Truth:** [PRD.md](./PRD.md) (v1.2 Finalized PRD Baseline)  
-**Status:** Draft for Final Architecture Approval — **No application code or database migrations have been written.**
+**Status:** **APPROVED** (`AD-01`–`AD-11` Approved; Phase 1 Authorized)
 
 ---
 
 ## Architecture Decision Log (`AD-01`–`AD-11`)
 
-Every architectural decision below distinguishes **`APPROVED`** decisions from **`PROPOSED`** technical defaults requiring your confirmation prior to Phase 1 scaffolding.
+All architectural decisions below are **approved** as the authoritative baseline for implementation.
 
-| ID | Topic | Selected / Proposed Approach | Alternatives Considered | Status | Rationale |
+| ID | Topic | Selected Approach | Alternatives Considered | Status | Rationale |
 | :--- | :--- | :--- | :--- | :---: | :--- |
 | **`AD-01`** | System Topology & Monorepo | **100% TypeScript/Node.js npm workspaces monorepo** (`apps/web`, `apps/api`, `apps/worker`, `packages/shared`) | Single API+Worker process; Python FastAPI sidecar | **`APPROVED`** | Isolates CPU/RAM-heavy Remotion/FFmpeg rendering from HTTP requests; `npm` 11.13.0 is installed (`pnpm` absent); ElevenLabs REST API removes Python need. |
 | **`AD-02`** | Job Status & Notification UX | **Strict manual page refresh** (F5 / Refresh Status button) + **Email notifications** via Email microservice | Auto-polling (3–5s); SSE / WebSockets; In-app bell | **`APPROVED`** | Minimizes complexity per PRD v1.2 while avoiding double-submit via idempotent/guarded API checks. |
@@ -20,16 +20,16 @@ Every architectural decision below distinguishes **`APPROVED`** decisions from *
 | **`AD-05`** | Authentication & Sessions | **HTTP-only cookie sessions** backed by PostgreSQL `user_sessions` (`Secure`, `SameSite=Lax`, CSRF protection, expiry, revocation) | Stateless JWT Bearer tokens in `localStorage` | **`APPROVED`** | Server-side instant revocation on logout/`A05` deletion; protects session tokens from XSS. |
 | **`AD-06`** | Local DB & Queue Infra | **Local PostgreSQL 18.3** (Raw SQL via `pg` + SQL migrations) + **Docker Compose for Redis** (BullMQ) | Dockerized Postgres + Redis; Prisma/Drizzle | **`APPROVED`** | Uses existing PostgreSQL 18.3 installation while isolating Redis cleanly via Docker 29.7.2. |
 | **`AD-07`** | Meta / Instagram Decoupling | **Core standalone app (Phases 1–9)** built first with download/copy-caption export; **Meta/IG & automations in Phase 10** | Meta OAuth built concurrently with core video | **`APPROVED`** | Stakeholder will create Meta Business Account after core app is built; avoids blocking core features on Meta App Review. |
-| **`AD-08`** | API Proxy & CSRF Boundary | **Next.js `/api/*` rewrite proxy** to Express + `SameSite=Lax` cookies + Origin/Referer validation + CSRF token header on mutations | Cross-origin cookies (`localhost:3000` → `localhost:4000`) | **`PROPOSED`** | Same-origin browser requests eliminate CORS cookie pitfalls in dev & prod while keeping Express cleanly separated. |
-| **`AD-09`** | `S02` IG Post Overlay Renderer | **Remotion `renderStill`** (React + Tailwind layout over Gemini AI background), supporting **`1:1` (1080×1080)** & **`4:5` (1080×1350)** | Sharp SVG text overlay; HTML-to-image Puppeteer | **`PROPOSED`** | Reuses Remotion + React/Tailwind already required for video composition (`V17`); ensures crisp typography. |
-| **`AD-10`** | `V13` Voice Selector Scope | Expose a **curated ElevenLabs English voice dropdown** (`V13` basic subset) in `V04` MVP settings | Fixed single hardcoded voice in MVP (`V13` deferred) | **`PROPOSED`** | Aligns with stakeholder note (*"we have multiple voice choice"*) with minimal UI effort; speed/tone sliders stay `P1`. |
-| **`AD-11`** | Dev Quotas & Email Contract | Configurable `.env` safety limits (`OD17`), `.env`-configured Gemini model IDs, & HTTP adapter + dev mock toggle for Email OTP microservice | Hardcoded limits/models; hard-blocking until microservice is live | **`PROPOSED`** | Protects ElevenLabs 10k char trial & Gemini Pro quotas; allows Phase 1–2 work even while Email microservice URL is wired. |
+| **`AD-08`** | API Proxy & CSRF Boundary | **Next.js `/api/*` rewrite proxy** to Express + `SameSite=Lax` cookies + Origin/Referer validation + CSRF token header on mutations | Cross-origin cookies (`localhost:3000` → `localhost:4000`) | **`APPROVED`** | Same-origin browser requests eliminate CORS cookie pitfalls in dev & prod while keeping Express cleanly separated. |
+| **`AD-09`** | `S02` IG Post Overlay Renderer | **Remotion `renderStill`** (React + Tailwind layout over Gemini AI background), supporting **`1:1` (1080×1080)** & **`4:5` (1080×1350)** | Sharp SVG text overlay; HTML-to-image Puppeteer | **`APPROVED`** | Reuses Remotion + React/Tailwind already required for video composition (`V17`); ensures crisp typography. |
+| **`AD-10`** | `V13` Voice Selector Scope | Expose a **curated ElevenLabs English voice dropdown** (`V13` basic subset) in `V04` MVP settings | Fixed single hardcoded voice in MVP (`V13` deferred) | **`APPROVED`** | Aligns with stakeholder note (*"we have multiple voice choice"*) with minimal UI effort; speed/tone sliders stay `P1`. |
+| **`AD-11`** | Dev Quotas & Email Contract | Configurable `.env` safety limits (`OD17`), `.env`-configured Gemini model IDs, & HTTP adapter + dev-only `EMAIL_MOCK_MODE` (hard-blocked in `NODE_ENV=production`) | Hardcoded limits/models; hard-blocking until microservice is live | **`APPROVED`** | Protects ElevenLabs 10k char trial & Gemini Pro quotas; enables safe Phase 2 local testing while guaranteeing mock mode can never run in production. |
 
 ---
 
 ## 1. System Overview
 
-**AI Creator Studio** is a single-user, AI-assisted content creation and social media publishing platform. From a unified project workspace, a user inputs a brief (topic, title, context, duration preset `15s–90s`, aspect ratio, curated visual style preset) and generates:
+**Creatiq (AI Creator Studio)** is a **multi-user SaaS platform** where every registered user operates inside an **individually isolated single-seat workspace** (strictly scoped by `user_id`, with no shared team/org workspaces or admin roles in MVP). From their unified project workspace, each user inputs a brief (topic, title, context, duration preset `15s–90s`, aspect ratio, curated visual style preset, voice choice) and generates:
 1. **Narrated Animated Videos / 9:16 Reels (`M3`):** Gemini Pro prompt plan → editable English script → dual-path Script Approval (`V07`: immediate auto-generation OR pause for storyboard editing) → Gemini Image Generation scene stills → ElevenLabs per-scene voiceover + `ffprobe` duration measurement → Remotion/FFmpeg pan/zoom composition → automated MP4 quality checks (`Q01`–`Q03`) → preview & download.
 2. **Instagram Single-Image Posts (`M4`):** Gemini Image Generation background + structured headline/text overlay (`S02`) + Gemini Pro caption + manual hashtags → preview & download.
 3. **Instagram Publishing & Automations (`M5` — Phase 10):** Decoupled Meta OAuth + container publishing + scheduling built once the standalone core application is complete and the Meta Business Account is ready.
@@ -426,10 +426,13 @@ sequenceDiagram
 
 ## 16. Security Considerations
 
-- **No Secrets in Client or Repo:** `GEMINI_API_KEY`, `ELEVENLABS_API_KEY`, `SESSION_SIGNING_SECRET`, `EMAIL_SERVICE_API_KEY`, and future Meta tokens stay strictly in backend `.env` (`.gitignore` already blocks `.env*`).
+- **No Secrets in Client or Repo:** `GEMINI_API_KEY`, `ELEVENLABS_API_KEY`, `SESSION_SIGNING_SECRET`, `EMAIL_SERVICE_API_KEY`, and future Meta tokens stay strictly in backend `.env` (`.gitignore` blocks `.env*`; only `.env.example` placeholders are committed).
+- **Production Guard on Email Mock Mode:** Startup config validation in `apps/api` and `apps/worker` **must throw and abort startup** if `NODE_ENV === 'production'` and `EMAIL_MOCK_MODE === 'true'`, guaranteeing mock OTP mode can never run in production.
+- **Multi-User Workspace Isolation (`A06`):** Every tenant/user operates in an isolated workspace; every SQL read/write/stream/delete filters strictly by authenticated `user_id`.
+- **Reliable DB + BullMQ Enqueueing:** Database state transitions (`GenerationJob` + `JobStage`) commit inside a PostgreSQL transaction **before** calling `queue.add(...)`. If BullMQ insertion fails after commit, the job row is explicitly marked `FAILED` (with safe error details) rather than leaving an orphaned uncommitted or stuck `PENDING` job.
 - **Password & Session Hardening:** Adaptive hashing (`argon2id` / `bcrypt`), opaque 256-bit session tokens hashed in `user_sessions`, `HttpOnly` + `SameSite=Lax` + CSRF token validation, and immediate session invalidation on password reset or logout.
-- **Private Local Storage & Ownership (`A06`):** `./storage/` is **never** served as Express static files. Every preview/download endpoint verifies session + `user_id` ownership and validates safe path resolution (preventing path traversal).
-- **Immediate Hard Deletion (`A05`):** Account deletion deletes the user's `./storage/{userId}/` directory, revokes all sessions, and cascades PostgreSQL deletion across all owned tables inside a transaction.
+- **Private Local Storage & Ownership (`A06`):** `./storage/` is **never** served as Express static files. Every preview/download endpoint verifies session + `user_id` ownership and enforces strict path containment within `./storage/{userId}/`.
+- **Safe Immediate Hard Deletion (`A05`):** Account deletion executes transactional DB cascade removal (`users` + owned resources + `user_sessions`) and safely removes only the resolved, path-contained `./storage/{userId}/` directory, logging any filesystem cleanup failure for deterministic reconciliation.
 - **Safe Input/Upload Validation:** Strict Zod validation on all API inputs, preset allowlists for durations/aspect ratios/visual styles, and MIME/size verification on any user uploads.
 
 ---
@@ -467,13 +470,6 @@ sequenceDiagram
 
 ---
 
-## Assumptions Requiring Your Explicit Approval Before Phase 1 Coding
+## Stakeholder Approval Status
 
-Please confirm or adjust these **4 proposed architectural defaults** (`AD-08`–`AD-11`) before we start Phase 1:
-
-1. **`AD-08` Next.js `/api/*` Rewrite Proxy + CSRF:** Should Next.js (`localhost:3000`) proxy `/api/*` same-origin to Express (`localhost:4000`) alongside `SameSite=Lax` + Origin check + `X-CSRF-Token` validation? *(Recommended — eliminates cross-origin cookie headaches.)*
-2. **`AD-09` `S02` Overlay Renderer & Aspect Ratios:** Use **Remotion `renderStill`** (React + Tailwind) for Instagram post overlays, supporting both **`1:1` (1080×1080)** and **`4:5` (1080×1350)**?
-3. **`AD-10` `V13` Basic Voice Dropdown in MVP:** Include a simple **curated ElevenLabs English voice dropdown** in MVP Project Setup (`P0`), while keeping speed/tone customization in `P1`?
-4. **`AD-11` Configurable `.env` Defaults & Email Microservice Mock Fallback:**
-   - Configure Gemini model IDs (`GEMINI_TEXT_MODEL`, `GEMINI_IMAGE_MODEL`) and dev safety caps (`MAX_SCENES_PER_VIDEO`, `DAILY_JOB_LIMIT`, `MAX_SCRIPT_REGENS`) via `.env`.
-   - Include a dev mock toggle inside `EmailServiceClient` so Phase 2 Auth can be tested cleanly if your Email OTP microservice isn't running locally yet (and share your microservice endpoint contract whenever ready).
+All four proposed defaults (`AD-08`–`AD-11`) and the five pre-implementation clarifications (multi-user isolated workspaces, production guard against `EMAIL_MOCK_MODE`, zero committed secrets, reliable post-commit BullMQ enqueueing, and safe transactional + path-contained account deletion cleanup) were **officially approved on 16 December 2026**, authorizing **Phase 1: Monorepo Scaffolding & Local Infrastructure Foundation**.

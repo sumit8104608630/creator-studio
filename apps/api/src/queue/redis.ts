@@ -1,0 +1,75 @@
+import { Redis } from 'ioredis';
+import { Queue } from 'bullmq';
+import { SYSTEM_QUEUES, type DependencyState } from '@creatiq/shared';
+import { env } from '../config/env.js';
+import { logger } from '../lib/logger.js';
+
+export const redisConnection = new Redis({
+  host: env.REDIS_HOST,
+  port: env.REDIS_PORT,
+  password: env.REDIS_PASSWORD || undefined,
+  maxRetriesPerRequest: null,
+  enableReadyCheck: true,
+  lazyConnect: true,
+  connectTimeout: 2_000,
+  retryStrategy: (times) => Math.min(times * 250, 2_000),
+});
+
+redisConnection.on('error', (err) => {
+  logger.warn('Redis connection error', { error: err.message });
+});
+
+export const systemHealthQueue = new Queue(SYSTEM_QUEUES.HEALTH, {
+  connection: redisConnection,
+});
+
+export async function checkRedisHealth(): Promise<DependencyState> {
+  try {
+    const pingPromise = (async () => {
+      if (redisConnection.status === 'wait') {
+        await redisConnection.connect();
+      }
+      const pong = await redisConnection.ping();
+      return pong === 'PONG' ? ('up' as const) : ('down' as const);
+    })();
+
+    const timeoutPromise = new Promise<DependencyState>((resolve) => {
+      setTimeout(() => resolve('down'), 1_500);
+    });
+
+    return await Promise.race([pingPromise, timeoutPromise]);
+  } catch {
+    return 'down';
+  }
+}
+
+/**
+ * Pattern helper ensuring database state is committed before a BullMQ job is enqueued.
+ * If enqueueing fails after DB commit, the provided failure callback marks the persisted job FAILED.
+ */
+export async function enqueueAfterDbCommit<T>(
+  commitDbFn: () => Promise<T>,
+  enqueueFn: (committed: T) => Promise<void>,
+  onEnqueueFailure: (committed: T, error: Error) => Promise<void>,
+): Promise<T> {
+  const committed = await commitDbFn();
+  try {
+    await enqueueFn(committed);
+  } catch (err) {
+    const error = err instanceof Error ? err : new Error(String(err));
+    await onEnqueueFailure(committed, error);
+    throw error;
+  }
+  return committed;
+}
+
+export async function closeQueueConnections(): Promise<void> {
+  await systemHealthQueue.close();
+  if (redisConnection.status !== 'wait' && redisConnection.status !== 'end') {
+    await redisConnection.quit().catch(() => {
+      redisConnection.disconnect();
+    });
+  } else {
+    redisConnection.disconnect();
+  }
+}

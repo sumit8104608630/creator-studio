@@ -1,0 +1,89 @@
+import { z } from 'zod';
+
+const booleanFromEnv = z
+  .union([z.boolean(), z.string()])
+  .transform((val) => {
+    if (typeof val === 'boolean') return val;
+    const normalized = val.trim().toLowerCase();
+    return normalized === 'true' || normalized === '1';
+  });
+
+const baseBackendSchema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  APP_NAME: z.string().min(1).default('Creatiq'),
+  DATABASE_URL: z.string().min(1, 'DATABASE_URL is required'),
+  REDIS_HOST: z.string().min(1).default('127.0.0.1'),
+  REDIS_PORT: z.coerce.number().int().min(1).max(65535).default(6379),
+  REDIS_PASSWORD: z.string().optional().default(''),
+  EMAIL_MOCK_MODE: booleanFromEnv.default(true),
+  EMAIL_SERVICE_URL: z.string().optional().default(''),
+  EMAIL_SERVICE_API_KEY: z.string().optional().default(''),
+  STORAGE_ROOT: z.string().min(1).default('./storage'),
+  GEMINI_API_KEY: z.string().optional().default(''),
+  GEMINI_TEXT_MODEL: z.string().min(1).default('gemini-2.5-pro'),
+  GEMINI_IMAGE_MODEL: z.string().min(1).default('gemini-2.5-flash-image'),
+  ELEVENLABS_API_KEY: z.string().optional().default(''),
+  MAX_SCENES_PER_VIDEO: z.coerce.number().int().positive().default(12),
+  DAILY_JOB_LIMIT: z.coerce.number().int().positive().default(10),
+  MAX_SCRIPT_REGENS: z.coerce.number().int().positive().default(3),
+});
+
+function enforceProductionSafety(
+  data: z.infer<typeof baseBackendSchema>,
+  ctx: z.RefinementCtx,
+) {
+  if (data.NODE_ENV === 'production' && data.EMAIL_MOCK_MODE) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['EMAIL_MOCK_MODE'],
+      message: 'EMAIL_MOCK_MODE cannot be enabled when NODE_ENV=production',
+    });
+  }
+
+  if (data.NODE_ENV === 'production' && !data.EMAIL_SERVICE_URL) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['EMAIL_SERVICE_URL'],
+      message: 'EMAIL_SERVICE_URL is required when NODE_ENV=production',
+    });
+  }
+}
+
+export const apiEnvSchema = baseBackendSchema
+  .extend({
+    API_PORT: z.coerce.number().int().min(1).max(65535).default(4000),
+    WEB_URL: z.string().url().default('http://localhost:3000'),
+    SESSION_SECRET: z.string().min(16).default('dev-session-secret-change-me-123456'),
+    SESSION_TTL_DAYS: z.coerce.number().int().min(1).max(90).default(7),
+    COOKIE_SECURE: booleanFromEnv.default(false),
+  })
+  .superRefine((data, ctx) => {
+    enforceProductionSafety(data, ctx);
+    if (
+      data.NODE_ENV === 'production' &&
+      data.SESSION_SECRET.includes('change-me')
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['SESSION_SECRET'],
+        message: 'Production SESSION_SECRET must not use default placeholder',
+      });
+    }
+  });
+
+export const workerEnvSchema = baseBackendSchema
+  .extend({
+    WORKER_RENDER_CONCURRENCY: z.coerce.number().int().min(1).max(8).default(1),
+  })
+  .superRefine(enforceProductionSafety);
+
+export type ApiEnv = z.infer<typeof apiEnvSchema>;
+export type WorkerEnv = z.infer<typeof workerEnvSchema>;
+
+export function parseApiEnv(raw: NodeJS.ProcessEnv): ApiEnv {
+  return apiEnvSchema.parse(raw);
+}
+
+export function parseWorkerEnv(raw: NodeJS.ProcessEnv): WorkerEnv {
+  return workerEnvSchema.parse(raw);
+}
