@@ -12,6 +12,7 @@ const baseBackendSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   APP_NAME: z.string().min(1).default('Creatiq'),
   DATABASE_URL: z.string().min(1, 'DATABASE_URL is required'),
+  DATABASE_SSL: booleanFromEnv.default(false),
   REDIS_URL: z.string().optional().default(''),
   REDIS_HOST: z.string().min(1).default('127.0.0.1'),
   REDIS_PORT: z.coerce.number().int().min(1).max(65535).default(6379),
@@ -87,4 +88,15 @@ export function parseApiEnv(raw: NodeJS.ProcessEnv): ApiEnv {
 
 export function parseWorkerEnv(raw: NodeJS.ProcessEnv): WorkerEnv {
   return workerEnvSchema.parse(raw);
+}
+
+export function resolvePostgresSsl(
+  databaseUrl: string,
+  databaseSsl: boolean,
+): false | { rejectUnauthorized: boolean } {
+  const requiresSsl =
+    databaseSsl ||
+    databaseUrl.includes('sslmode=require') ||
+    databaseUrl.includes('.render.com');
+  return requiresSsl ? { rejectUnauthorized: false } : false;
 }

@@ -1,13 +1,14 @@
 import { Pool, type PoolClient, type QueryResult, type QueryResultRow } from 'pg';
-import type { DependencyState } from '@creatiq/shared';
+import { resolvePostgresSsl, type DependencyState } from '@creatiq/shared';
 import { env } from '../config/env.js';
 import { logger } from '../lib/logger.js';
 
 export const pool = new Pool({
   connectionString: env.DATABASE_URL,
+  ssl: resolvePostgresSsl(env.DATABASE_URL, env.DATABASE_SSL),
   max: 10,
   idleTimeoutMillis: 30_000,
-  connectionTimeoutMillis: 3_000,
+  connectionTimeoutMillis: 10_000,
 });
 
 pool.on('error', (err) => {
