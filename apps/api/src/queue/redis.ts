@@ -1,19 +1,31 @@
-import { Redis } from 'ioredis';
+import { Redis, type RedisOptions } from 'ioredis';
 import { Queue } from 'bullmq';
 import { SYSTEM_QUEUES, type DependencyState } from '@creatiq/shared';
 import { env } from '../config/env.js';
 import { logger } from '../lib/logger.js';
 
-export const redisConnection = new Redis({
-  host: env.REDIS_HOST,
-  port: env.REDIS_PORT,
-  password: env.REDIS_PASSWORD || undefined,
-  maxRetriesPerRequest: null,
-  enableReadyCheck: true,
-  lazyConnect: true,
-  connectTimeout: 2_000,
-  retryStrategy: (times) => Math.min(times * 250, 2_000),
-});
+function createRedisClient(): Redis {
+  const baseOptions: RedisOptions = {
+    maxRetriesPerRequest: null,
+    enableReadyCheck: true,
+    lazyConnect: true,
+    connectTimeout: 5_000,
+    retryStrategy: (times) => Math.min(times * 250, 2_000),
+  };
+
+  if (env.REDIS_URL) {
+    return new Redis(env.REDIS_URL, baseOptions);
+  }
+
+  return new Redis({
+    ...baseOptions,
+    host: env.REDIS_HOST,
+    port: env.REDIS_PORT,
+    password: env.REDIS_PASSWORD || undefined,
+  });
+}
+
+export const redisConnection = createRedisClient();
 
 redisConnection.on('error', (err) => {
   logger.warn('Redis connection error', { error: err.message });
@@ -34,7 +46,7 @@ export async function checkRedisHealth(): Promise<DependencyState> {
     })();
 
     const timeoutPromise = new Promise<DependencyState>((resolve) => {
-      setTimeout(() => resolve('down'), 1_500);
+      setTimeout(() => resolve('down'), 4_000);
     });
 
     return await Promise.race([pingPromise, timeoutPromise]);
