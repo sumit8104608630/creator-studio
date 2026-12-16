@@ -1,53 +1,45 @@
 # AI Creator Studio — Open Decisions Register
 
-> **Source of Truth:** PRD Draft v1.0 (Section 19: `OD01`–`OD20`), plus additional open questions surfaced during PRD Gap Analysis.  
-> **Rule:** None of these decisions may be assumed or locked during implementation without explicit stakeholder approval.
+> **Source of Truth:** [PRD.md](../PRD.md) (v1.2 Finalized PRD Baseline, 16 December 2026).  
+> **Rule:** Product-level PRD decisions are locked. Only SADD technical choices, post-prototype benchmark numbers, and Phase 10 Meta/hosting items remain open by design.
 
 ---
 
-## 1. PRD Open Decisions Register (`OD01`–`OD20` — `PRD-DEFINED`)
+## 1. PRD Open Decisions Register (`OD01`–`OD20`)
 
-| ID | Decision Required | PRD Status / Next Action | Priority Impact |
+| ID | Decision Required | Current Status | Notes / Scope Impact |
 | :--- | :--- | :--- | :--- |
-| **`OD01`** | **Exact MVP content formats** | Confirm Instagram single-image post (`S02`) and Reel (`S04`); decide whether carousel (`S03`/`I06`) remains deferred (`P1`). | **Resolve First** (blocks Social Studio scope) |
-| **`OD02`** | **Video duration presets and maximum** | **RESOLVED (`APPROVED`):** Min **15s**, presets **15s / 30s / 60s / 90s** (30s & 60s typical average), Max **90s**. | Locked (`V04`, `P1`–`P3`, `P9`) |
-| **`OD03`** | **Initial narration / UI languages** | **RESOLVED (`APPROVED`):** **English only** for MVP. | Locked (`P3`, `OD07`, `OD08`) |
-| **`OD04`** | **LLM provider** | **RESOLVED (`APPROVED`):** **Gemini API (Pro)** for brief planning, script, storyboard, and captions. | Locked (`P2`–`P4`, `S05`) |
-| **`OD05`** | **Image provider** | **RESOLVED (`APPROVED`):** **Gemini Image Generation** for scene stills & social post backgrounds. | Locked (`V09`, `S02`) |
-| **`OD06`** | **AI video provider** | Decide whether any paid moving-clip API belongs in MVP; optional `P1` by default (`V10`). | **P1 / Optional** |
-| **`OD07`** | **TTS provider** | Select commercially permitted provider; evaluate ElevenLabs paid plans and alternatives (free tier disallowed for commercial defaults). | **Resolve First** (`V12`) |
-| **`OD08`** | **STT / subtitle alignment** | Select approach (TTS-native timestamps vs. Whisper / Groq transcription / forced alignment) and define accuracy target. | **Resolve Early** (`V16`, `P7`) |
-| **`OD09`** | **Remotion license** | **IN PROGRESS (Free Build Context):** Building initially for free/individual project; verify Remotion free/individual license boundaries before any commercial SaaS deployment. | **Validate before prod** (`V17`, `P9`) |
-| **`OD10`** | **Python worker timing** | **RESOLVED (`APPROVED`):** **Node.js worker primary**; introduce Python **FastAPI** only selectively if a specific task requires Python. | Locked (`M7`/`M8` architecture) |
-| **`OD11`** | **ORM** | **RESOLVED (`APPROVED`):** **Raw SQL** (`pg` parameterized queries + SQL migrations; no Prisma/Drizzle). | Locked (Phase 1 DB) |
-| **`OD12`** | **Redis / queue hosting** | Validate hosting cost, persistence, and worker connectivity for BullMQ + Redis. | **Resolve before async worker phase** |
-| **`OD13`** | **Object storage** | Select private object storage provider and signed/expiring URL access strategy (critical for Meta media fetch). | **Resolve before direct IG publishing** |
-| **`OD14`** | **Meta authorization path** | **DEFERRED TO FINAL PHASE:** User does not have a Meta Business Account yet and will create it after the core app is built. | Final Phase (`M5`) |
-| **`OD15`** | **Direct publishing scope** | **RESOLVED (`APPROVED`):** Build the entire core application first (**download-first**); implement Meta/Instagram publishing & automations as the **last phase**. | Locked (`M5` sequencing) |
-| **`OD16`** | **Scheduled publishing** | **DEFERRED TO FINAL/LATER PHASE:** Keep scheduling and automations aside until the core application is complete. | Final/P1 Phase |
-| **`OD17`** | **Usage limits** | Set max duration, scenes, regenerations, quotas, storage limits, and budget thresholds after prototype cost measurements. | **Resolve after prototype benchmark** |
-| **`OD18`** | **Brand Kit** | Decide whether `BrandKit` (logo, colors, fonts, tone) is included in MVP or deferred to `P1`. | **Scope Confirmation** (`S01`, `BrandKit`) |
-| **`OD19`** | **Hosting and deployment** | Choose hosting (Vercel/Render or equivalent) after validating background workers, FFmpeg/Remotion resources, storage, and outbound media needs. | **Resolve before staging/prod** |
-| **`OD20`** | **Deletion and retention** | Define exact account/media deletion windows, backup retention, and Meta data-deletion callback obligations (`A05`). | **Resolve before production / Meta Review** |
+| **`OD01`** | **Exact MVP content formats** | **RESOLVED (`APPROVED`):** Single-image post (`S02`) + 9:16 Reel (`S04`) only; Carousel (`S03`/`I06`) deferred to `P1`. | Locked |
+| **`OD02`** | **Video duration presets and maximum** | **RESOLVED (`APPROVED`):** Min **15s**, presets **15s / 30s / 60s / 90s** (30s & 60s typical), Max **90s**. | Locked |
+| **`OD03`** | **Initial narration / UI languages** | **RESOLVED (`APPROVED`):** **English only** for MVP. | Locked |
+| **`OD04`** | **LLM provider** | **RESOLVED (`APPROVED`):** **Gemini API (Pro)** for brief planning, script, storyboard, and captions. | Locked |
+| **`OD05`** | **Image provider** | **RESOLVED (`APPROVED`):** **Gemini Image Generation** for scene stills & social post backgrounds. | Locked |
+| **`OD06`** | **AI video provider** | **RESOLVED (`APPROVED`):** Optional `P1` enhancement (`V10`); MVP uses animated stills only. | Deferred to `P1` |
+| **`OD07`** | **TTS provider** | **RESOLVED (`APPROVED`):** **Free local TTS** option (Python FastAPI invoked selectively only if needed). | Exact local engine (`Edge-TTS`/`Kokoro`/`Piper`) chosen in **SADD** |
+| **`OD08`** | **STT / subtitle alignment** | **RESOLVED (`APPROVED`):** **Deferred out of current MVP** (`V16`/`P7`/`Q04` deferred for minimal complexity). | Deferred to `P2` |
+| **`OD09`** | **Remotion license** | **IN PROGRESS (Free Build Context):** Free/individual project build; verify boundaries before any commercial SaaS launch. | Validate before prod |
+| **`OD10`** | **Python worker timing** | **RESOLVED (`APPROVED`):** **Node.js worker primary**; Python **FastAPI** only selectively where needed (e.g., local TTS). | Locked |
+| **`OD11`** | **ORM** | **RESOLVED (`APPROVED`):** **Raw SQL** (`pg` parameterized queries + SQL migrations; no Prisma/Drizzle). | Locked |
+| **`OD12`** | **Redis / queue hosting** | Local Redis/BullMQ for dev; hosted Redis deferred until deployment (`OD19`). | SADD / Hosting |
+| **`OD13`** | **Object storage** | Local FS for standalone MVP; private object storage with signed HTTPS URLs required before Phase 10 Meta publish. | Deferred to Phase 10 / Hosting |
+| **`OD14`** | **Meta authorization path** | **DEFERRED TO FINAL PHASE:** Stakeholder will create Meta Business Account after core app is built. | Phase 10 |
+| **`OD15`** | **Direct publishing scope** | **RESOLVED (`APPROVED`):** Build entire core standalone app first (**download + copy-caption export**); Meta publishing in Phase 10. | Locked |
+| **`OD16`** | **Scheduled publishing** | **DEFERRED TO FINAL/LATER PHASE:** Scheduling & automations aside until core app is complete. | Phase 10 / `P1` |
+| **`OD17`** | **Usage limits** | Configurable env/config defaults during SADD; exact numerical limits calibrated after prototype benchmarking. | Tune post-prototype |
+| **`OD18`** | **Brand Kit** | **RESOLVED (`APPROVED`):** **Excluded from MVP**; deferred to `P1`. | Deferred to `P1` |
+| **`OD19`** | **Hosting and deployment** | Deferred until standalone core app & worker benchmarks are validated. | Hosting phase |
+| **`OD20`** | **Deletion and retention** | **RESOLVED (`APPROVED` for Core MVP):** Immediate **hard delete** of owned projects, local media files, and sessions on user request (`A05`). *(Meta deletion callback evaluated in Phase 10.)* | Locked for Core MVP |
 
 ---
 
-## 2. Recommended Resolution Sequence (`PRD-DEFINED` — Section 19.1)
+## 2. Gap-Analysis Decisions (`RESOLVED` vs. Deferred to SADD)
 
-1. Lock MVP content types (`OD01`) and confirm the image-motion video baseline (`OD06` optional).
-2. Choose video duration presets (`OD02`) and initial supported languages (`OD03`).
-3. Run a small provider evaluation for LLM (`OD04`), Image (`OD05`), commercial TTS (`OD07`), and STT/alignment (`OD08`).
-4. Validate Remotion licensing (`OD09`) and Meta publishing eligibility/login path (`OD14`, `OD15`) early.
-5. Select private object storage and define controlled/signed media URL strategy (`OD13`) before implementing direct publishing.
-6. Set initial usage, storage, and regeneration limits (`OD17`) and numerical NFR targets after prototype cost/latency benchmarking.
-
----
-
-## 3. Additional Decisions Surfaced by Gap Analysis (`RESOLVED` vs. `PENDING`)
-
-- **GAP-01 (`Q01`–`Q08`):** `PENDING` — Approve adding explicit `Q`-prefixed functional requirements in PRD Section 5.6 to restore traceability with Section 20.
-- **GAP-03 (`A04` Settings):** **RESOLVED (`APPROVED`):** MVP Settings covers **only Connected Instagram + Account Deletion (`A05`)**; no extra profile settings page in MVP.
-- **GAP-04 (Admin Usage Reports):** **RESOLVED (`APPROVED`):** **No admin usage UI and no roles** in MVP; strictly a single-user workflow workspace.
-- **GAP-05 (Approval Gates):** **RESOLVED (`APPROVED`):** At Script Approval (`V07`), prompt user to choose **either** (a) **Immediate Auto-Generation** (`P4` Storyboard → `P5` Visuals → `P6` TTS → `P9` Render) **or** (b) **Generate Storyboard & Review/Edit Before Media Generation**.
-- **GAP-07 (`S02` Template Rendering):** **RESOLVED (`APPROVED`):** Proper Instagram post composed of **AI-generated background + structured text & headline overlay + caption**.
-- **Email Verification Provider (`A01`):** **RESOLVED (`APPROVED`):** **Email OTP** delivered via a **user-provided microservice** (called behind a clean service client/env URL).
+- **GAP-01 (`Q01`–`Q08`):** `Q01`–`Q03`, `Q05`–`Q08` carried in PRD (`Q03` simplified without music ducking; `Q04` subtitles deferred with `V16`).
+- **GAP-02 (`S12`):** Kept as `P2` deferred Content Repurposing.
+- **GAP-03 (`A04` Settings):** **RESOLVED (`APPROVED`):** MVP Settings = Connected Instagram (`I01`–`I03`) + Account Deletion (`A05`) only.
+- **GAP-04 (Admin UI / Notifications / Progress):** **RESOLVED (`APPROVED`):** Single-user workspace with **no roles and no admin UI**; **no SSE streaming or in-app notification bell**; email notifications & OTPs handled via user's **Email OTP & Notification microservice**.
+- **GAP-05 (Script → Storyboard Gate `V07`):** **RESOLVED (`APPROVED`):** User chooses **either** immediate auto-generation (`P4`→`P10`) **or** generate storyboard & pause to review/edit before media generation.
+- **GAP-06 (`A02` Forgot/Reset Password):** **RESOLVED (`APPROVED`):** Included in MVP (`P0`) via Email OTP microservice.
+- **GAP-07 (`S02` Overlay Renderer & Ratio):** Concept **APPROVED** (Gemini AI background + structured text/headline overlay + caption); exact renderer (`Remotion renderStill` vs. `Sharp/Canvas`) and dimensions (`1:1`/`4:5`) **explicitly deferred to SADD**.
+- **GAP-08 (`V14` Background Music):** **RESOLVED (`APPROVED`):** Deferred to **Future Enhancement (`P2`)** — not built in current MVP.
+- **Email OTP Microservice Contract:** Microservice generates, stores, and verifies OTPs itself and sends email notifications; exact HTTP request/response contract to be finalized in **SADD**.

@@ -7,32 +7,31 @@
 
 ## 1. MVP Scope (`P0` — First Usable Release)
 
-### 1.1 Account, Security & Workspace (`PRD-DEFINED`)
-- **`A01`** Registration and email verification
-- **`A02`** Login with safe error handling
+### 1.1 Account, Security & Workspace (`PRD-DEFINED` + `APPROVED`)
+- **`A01`** Registration and **Email OTP verification** (via microservice generating/storing/verifying OTPs)
+- **`A02`** Login with safe error handling + **Forgot / Reset Password via Email OTP**
 - **`A03`** Session management (auth middleware, logout, expiry)
-- **`A05`** Account deletion request & retention/credential cleanup (`OD20` rules pending exact detail)
+- **`A05`** Account deletion — **immediate hard delete** of projects, local media files, and sessions
 - **`A06`** Strict user ownership checks on all projects, jobs, assets, and social actions
 - **`D01`** Dashboard (create-project CTA, recent projects, recent activity, usage summary)
 - **`D02`** Project management (create, open, rename, save, delete; includes saving drafts)
 - **`D03`** Media library (generated/uploaded assets linked to projects/scenes)
 - **`D04`** Project history (dates, generation status, outputs, failures)
 
-### 1.2 AI Video Studio (`PRD-DEFINED`)
-- **`V01`–`V04`** Brief & configurable settings (title, topic, context, duration preset, language, aspect ratio, visual style)
-- **`V05`** Prompt enhancement (structured creative plan)
-- **`V06`** Editable script generation (intro, body, conclusion)
-- **`V07`** Script review & approval gate (hard block before media generation)
+### 1.2 AI Video Studio (`PRD-DEFINED` + `APPROVED`)
+- **`V01`–`V04`** Brief & configurable settings (title, topic, context, presets `15s/30s/60s/90s`, **English only**, aspect ratio, **curated visual style preset dropdown**)
+- **`V05`** Prompt enhancement (structured creative plan via Gemini Pro)
+- **`V06`** Editable script generation (intro, body, conclusion via Gemini Pro)
+- **`V07`** Script review & dual-path approval gate (Auto-Generate Immediately vs. Review/Edit Storyboard First)
 - **`V08`** Storyboard generation (ordered scenes with narration, visual prompt, estimated timing)
-- **`V09`** Scene visual generation (scene-specific still images)
+- **`V09`** Scene visual generation (Gemini Image Generation stills)
 - **`V11`** Still-image motion animation (pan, zoom, motion, transitions)
-- **`V12`** Voiceover TTS + actual audio duration measurement
-- **`V14`** Licensed background music mixing balanced against narration
-- **`V16`** Timed subtitles aligned to actual audio in readable safe-area layout
-- **`V17`** Remotion/FFmpeg video composition
+- **`V12`** Voiceover via **free local TTS** + actual audio duration measurement (`ffprobe`)
+- **`V17`** Remotion/FFmpeg video composition (animated stills + narration audio; music `V14` & subtitles `V16` deferred)
 - **`V18`–`V19`** Video preview and download of validated MP4
 - **`V21`** Generation history (provider/model, status, outputs, metadata)
 - **`V22` (Foundation)** Backend stage-level persistence (inputs, outputs, status, attempts, timestamps, errors)
+- **Email Notifications:** Job completion/failure notifications via the Email OTP & Notification microservice (no in-app notification bell or live SSE progress stream in MVP)
 
 ### 1.3 Social Studio (`PRD-DEFINED`)
 - **`S01`** Social content brief (topic, audience, objective, brand context, format)
@@ -76,9 +75,13 @@
 - **`I12`** Safe idempotent publishing retry UI/reconciliation workflow
 - **Media Library Search/Filter** (flagged as potentially P1 in Section 7)
 
-### 2.2 Later Enhancements (`P2`)
+### 2.2 Later Enhancements (`P2` / Deferred)
+- **`V14`** Background music (`CONFIRMED` deferred — not built in current MVP)
+- **`V16`** Timed subtitles & `P7` subtitle timing (`CONFIRMED` deferred — no subtitle timing in current MVP)
 - **`V15`** Scene-level sound effects
 - **`S12`** Content repurposing beyond the initial shared project workflow (Section 4.2 & 20.1)
+
+*(Also deferred to `P1` per `OD01` & `OD18`: Carousel `S03`/`I06` and `BrandKit`.)*
 
 ### 2.3 Explicitly Out of Scope for MVP (`PRD-DEFINED` — Section 4.2)
 - YouTube, Facebook, and broad multi-platform direct publishing
