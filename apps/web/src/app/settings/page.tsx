@@ -49,40 +49,44 @@ export default function SettingsPage() {
       subtitle="Manage your verified account profile and permanent account deletion."
     >
       <div className="grid gap-6 lg:grid-cols-2">
-        <section className="rounded-lg border border-border bg-card p-6">
-          <h2 className="text-base font-semibold">Profile</h2>
+        <section className="rounded-xl border border-white/10 bg-[#121622] p-6">
+          <h2 className="text-base font-semibold text-white">Profile</h2>
           {user && (
-            <dl className="mt-4 space-y-2 text-xs">
+            <dl className="mt-4 space-y-3 text-xs">
               <div>
-                <dt className="text-muted-foreground">Account ID</dt>
-                <dd className="font-mono">{user.id}</dd>
+                <dt className="text-slate-400">Account ID</dt>
+                <dd className="mt-0.5 font-mono text-slate-200">{user.id}</dd>
               </div>
               <div>
-                <dt className="text-muted-foreground">Normalized Email</dt>
-                <dd className="font-medium">{user.email}</dd>
+                <dt className="text-slate-400">Normalized Email</dt>
+                <dd className="mt-0.5 font-medium text-white">{user.email}</dd>
               </div>
               <div>
-                <dt className="text-muted-foreground">Verification Status</dt>
-                <dd>{user.isVerified ? 'Verified via Email OTP' : 'Pending verification'}</dd>
+                <dt className="text-slate-400">Verification Status</dt>
+                <dd className="mt-0.5 text-emerald-400">
+                  {user.isVerified ? 'Verified via Email OTP' : 'Pending verification'}
+                </dd>
               </div>
               <div>
-                <dt className="text-muted-foreground">Created At</dt>
-                <dd>{new Date(user.createdAt).toLocaleString()}</dd>
+                <dt className="text-slate-400">Created At</dt>
+                <dd className="mt-0.5 text-slate-200">
+                  {new Date(user.createdAt).toLocaleString()}
+                </dd>
               </div>
             </dl>
           )}
         </section>
 
-        <section className="rounded-lg border border-red-200 bg-card p-6">
-          <h2 className="text-base font-semibold text-red-700">Delete Account</h2>
-          <p className="mt-1 text-xs text-muted-foreground">
+        <section className="rounded-xl border border-red-500/30 bg-[#121622] p-6">
+          <h2 className="text-base font-semibold text-red-400">Delete Account</h2>
+          <p className="mt-1 text-xs leading-relaxed text-slate-400">
             Deleting your account immediately revokes all sessions, cascades deletion across all
             projects and media records, and schedules durable cleanup of local stored media files.
           </p>
 
-          <form onSubmit={(e) => void handleDeleteAccount(e)} className="mt-4 space-y-3">
+          <form onSubmit={(e) => void handleDeleteAccount(e)} className="mt-4 space-y-3.5">
             <div>
-              <label htmlFor="password" className="block text-xs font-medium">
+              <label htmlFor="password" className="mb-1 block text-xs font-medium text-slate-300">
                 Confirm your current password
               </label>
               <input
@@ -91,12 +95,15 @@ export default function SettingsPage() {
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
+                className="creatiq-input"
               />
             </div>
 
             <div>
-              <label htmlFor="confirmText" className="block text-xs font-medium">
+              <label
+                htmlFor="confirmText"
+                className="mb-1 block text-xs font-medium text-slate-300"
+              >
                 Type DELETE to confirm
               </label>
               <input
@@ -106,12 +113,12 @@ export default function SettingsPage() {
                 value={confirmText}
                 onChange={(e) => setConfirmText(e.target.value)}
                 placeholder="DELETE"
-                className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
+                className="creatiq-input"
               />
             </div>
 
             {error && (
-              <p className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+              <p className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-300">
                 {error}
               </p>
             )}
@@ -119,7 +126,7 @@ export default function SettingsPage() {
             <button
               type="submit"
               disabled={deleting}
-              className="rounded-md bg-red-600 px-4 py-2 text-xs font-medium text-white disabled:opacity-60"
+              className="rounded-lg bg-red-600 px-4 py-2 text-xs font-medium text-white hover:bg-red-700 disabled:opacity-60"
             >
               {deleting ? 'Deleting account...' : 'Permanently Delete Account'}
             </button>

@@ -4,16 +4,19 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { useDispatch } from 'react-redux';
+import { Eye, EyeOff } from 'lucide-react';
 import type { AuthSessionResponseDto } from '@creatiq/shared';
 import type { AppDispatch } from '@/store';
 import { setAuthenticatedUser } from '@/store/slices/authSlice';
 import { ApiClientError, apiRequest } from '@/lib/apiClient';
+import { AuthSplitShell } from '@/components/auth/AuthSplitShell';
 
 export default function LoginPage() {
   const router = useRouter();
   const dispatch = useDispatch<AppDispatch>();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -32,7 +35,7 @@ export default function LoginPage() {
     } catch (err) {
       if (err instanceof ApiClientError && err.code === 'EMAIL_NOT_VERIFIED') {
         setError(
-          `${err.message} You can complete OTP verification on the Verify OTP page.`,
+          `${err.message} You can complete OTP verification on the Verify Email page.`,
         );
       } else {
         setError(err instanceof Error ? err.message : 'Unable to sign in');
@@ -43,17 +46,17 @@ export default function LoginPage() {
   };
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-6 py-12">
-      <div className="rounded-lg border border-border bg-card p-8 shadow-sm">
-        <h1 className="text-2xl font-bold tracking-tight">Sign in to Creatiq</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Access your isolated AI Creator Studio workspace.
+    <AuthSplitShell variant="login">
+      <div>
+        <h1 className="text-3xl font-bold tracking-tight text-white">Welcome back.</h1>
+        <p className="mt-1.5 text-sm text-slate-400">
+          Sign in to continue creating something extraordinary.
         </p>
 
-        <form onSubmit={(e) => void handleSubmit(e)} className="mt-6 space-y-4">
+        <form onSubmit={(e) => void handleSubmit(e)} className="mt-7 space-y-5">
           <div>
-            <label htmlFor="email" className="block text-xs font-medium text-foreground">
-              Email address
+            <label htmlFor="email" className="mb-1.5 block text-xs font-medium text-slate-300">
+              Email Address
             </label>
             <input
               id="email"
@@ -62,55 +65,68 @@ export default function LoginPage() {
               autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="creator@example.com"
-              className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
+              placeholder="creator@creatiq.studio"
+              className="creatiq-input"
             />
           </div>
 
           <div>
-            <div className="flex items-center justify-between">
-              <label htmlFor="password" className="block text-xs font-medium text-foreground">
+            <div className="mb-1.5 flex items-center justify-between">
+              <label htmlFor="password" className="block text-xs font-medium text-slate-300">
                 Password
               </label>
-              <Link href="/forgot-password" className="text-xs text-primary hover:underline">
+              <Link
+                href="/forgot-password"
+                className="text-xs font-medium text-violet-400 hover:text-violet-300"
+              >
                 Forgot password?
               </Link>
             </div>
-            <input
-              id="password"
-              type="password"
-              required
-              autoComplete="current-password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
-            />
+            <div className="relative">
+              <input
+                id="password"
+                type={showPassword ? 'text' : 'password'}
+                required
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Enter your password"
+                className="creatiq-input pr-10"
+              />
+              <button
+                type="button"
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                onClick={() => setShowPassword((prev) => !prev)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200"
+              >
+                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
           </div>
 
           {error && (
-            <p className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+            <p className="rounded-lg border border-red-500/30 bg-red-500/10 px-3.5 py-2.5 text-xs text-red-300">
               {error}
             </p>
           )}
 
-          <button
-            type="submit"
-            disabled={submitting}
-            className="w-full rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-60"
-          >
-            {submitting ? 'Signing in...' : 'Sign in'}
+          <button type="submit" disabled={submitting} className="creatiq-btn-primary w-full">
+            {submitting ? 'Signing In...' : 'Sign In'}
           </button>
         </form>
 
-        <div className="mt-6 flex items-center justify-between border-t border-border pt-4 text-xs text-muted-foreground">
-          <Link href="/register" className="hover:underline">
-            Create an account
-          </Link>
-          <Link href="/verify-otp" className="hover:underline">
-            Verify pending OTP
-          </Link>
+        <div className="mt-6 flex items-center justify-between border-t border-white/10 pt-5 text-xs text-slate-400">
+          <span>New to Creatiq?</span>
+          <div className="flex items-center gap-4">
+            <Link href="/verify-otp" className="text-slate-300 hover:text-white">
+              Verify pending OTP
+            </Link>
+            <Link href="/register" className="font-medium text-violet-400 hover:text-violet-300">
+              Create Account
+            </Link>
+          </div>
         </div>
       </div>
-    </main>
+    </AuthSplitShell>
   );
 }

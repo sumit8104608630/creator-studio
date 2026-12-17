@@ -92,8 +92,8 @@ export default function MediaLibraryPage() {
       onManualRefresh={() => void reloadLibrary()}
       refreshing={loading}
     >
-      <div className="rounded-lg border border-border bg-card p-6">
-        <h2 className="text-base font-semibold">Upload Media Asset</h2>
+      <div className="rounded-xl border border-white/10 bg-[#121622] p-6">
+        <h2 className="text-base font-semibold text-white">Upload Media Asset</h2>
         <form
           onSubmit={(e) => void handleUpload(e)}
           className="mt-4 flex flex-wrap items-center gap-3"
@@ -102,12 +102,12 @@ export default function MediaLibraryPage() {
             type="file"
             accept={ALLOWED_UPLOAD_MIME_TYPES.join(',')}
             onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-            className="text-xs"
+            className="text-xs text-slate-300 file:mr-3 file:rounded-lg file:border-0 file:bg-white/10 file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-white hover:file:bg-white/15"
           />
           <select
             value={uploadProjectId}
             onChange={(e) => setUploadProjectId(e.target.value)}
-            className="rounded-md border border-border bg-background px-3 py-1.5 text-xs"
+            className="rounded-lg border border-white/10 bg-[#191F2E] px-3 py-1.5 text-xs text-white"
           >
             <option value="">Unassigned (Personal Library)</option>
             {projects.map((p) => (
@@ -119,7 +119,7 @@ export default function MediaLibraryPage() {
           <button
             type="submit"
             disabled={!file || uploading}
-            className="rounded-md bg-primary px-4 py-1.5 text-xs font-medium text-primary-foreground disabled:opacity-60"
+            className="creatiq-btn-primary px-4 py-1.5 text-xs"
           >
             {uploading ? 'Uploading...' : 'Upload'}
           </button>
@@ -127,11 +127,11 @@ export default function MediaLibraryPage() {
       </div>
 
       <div className="mt-6 flex items-center justify-between gap-4">
-        <h2 className="text-base font-semibold">Your Assets ({mediaAssets.length})</h2>
+        <h2 className="text-base font-semibold text-white">Your Assets ({mediaAssets.length})</h2>
         <select
           value={selectedProjectFilter}
           onChange={(e) => setSelectedProjectFilter(e.target.value)}
-          className="rounded-md border border-border bg-card px-3 py-1.5 text-xs"
+          className="rounded-lg border border-white/10 bg-[#121622] px-3 py-1.5 text-xs text-white"
         >
           <option value="">All Projects & Library</option>
           {projects.map((p) => (
@@ -143,13 +143,13 @@ export default function MediaLibraryPage() {
       </div>
 
       {error && (
-        <p className="mt-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+        <p className="mt-4 rounded-lg border border-red-500/30 bg-red-500/10 px-3.5 py-2.5 text-xs text-red-300">
           {error}
         </p>
       )}
 
       {mediaAssets.length === 0 ? (
-        <div className="mt-4 rounded-lg border border-border bg-card p-8 text-center text-sm text-muted-foreground">
+        <div className="mt-4 rounded-xl border border-white/10 bg-[#121622] p-8 text-center text-sm text-slate-400">
           No media assets stored yet.
         </div>
       ) : (
@@ -157,7 +157,7 @@ export default function MediaLibraryPage() {
           {mediaAssets.map((asset) => (
             <div
               key={asset.id}
-              className="flex flex-col justify-between rounded-lg border border-border bg-card p-4"
+              className="flex flex-col justify-between rounded-xl border border-white/10 bg-[#121622] p-4"
             >
               <div>
                 {asset.mimeType.startsWith('image/') ? (
@@ -165,30 +165,30 @@ export default function MediaLibraryPage() {
                   <img
                     src={asset.streamUrl}
                     alt={asset.originalFilename || asset.id}
-                    className="mb-3 h-40 w-full rounded object-cover"
+                    className="mb-3 h-40 w-full rounded-lg object-cover"
                   />
                 ) : asset.mimeType.startsWith('video/') ? (
                   <video
                     src={asset.streamUrl}
                     controls
-                    className="mb-3 h-40 w-full rounded bg-black object-contain"
+                    className="mb-3 h-40 w-full rounded-lg bg-black object-contain"
                   />
                 ) : (
                   <audio src={asset.streamUrl} controls className="mb-3 w-full" />
                 )}
 
-                <p className="truncate text-sm font-medium">
+                <p className="truncate text-sm font-medium text-white">
                   {asset.originalFilename || asset.id}
                 </p>
-                <p className="mt-1 text-xs text-muted-foreground">
+                <p className="mt-1 text-xs text-slate-400">
                   {asset.mimeType} · {(asset.byteSize / 1024).toFixed(1)} KB
                 </p>
                 {asset.projectId && (
-                  <p className="mt-1 text-xs">
+                  <p className="mt-1 text-xs text-slate-400">
                     Project:{' '}
                     <Link
                       href={`/projects/${asset.projectId}`}
-                      className="text-primary hover:underline"
+                      className="text-violet-400 hover:text-violet-300"
                     >
                       {asset.projectTitle || asset.projectId}
                     </Link>
@@ -196,14 +196,14 @@ export default function MediaLibraryPage() {
                 )}
               </div>
 
-              <div className="mt-4 flex items-center justify-between border-t border-border pt-3 text-xs">
-                <a href={asset.downloadUrl} className="text-primary hover:underline">
+              <div className="mt-4 flex items-center justify-between border-t border-white/10 pt-3 text-xs">
+                <a href={asset.downloadUrl} className="text-violet-400 hover:text-violet-300">
                   Download
                 </a>
                 <button
                   type="button"
                   onClick={() => void handleDelete(asset.id)}
-                  className="text-red-600 hover:underline"
+                  className="text-red-400 hover:text-red-300"
                 >
                   Delete
                 </button>

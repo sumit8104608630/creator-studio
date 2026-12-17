@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import type { OtpChallengeDispatchDto } from '@creatiq/shared';
 import { apiRequest } from '@/lib/apiClient';
+import { AuthSplitShell } from '@/components/auth/AuthSplitShell';
 
 export default function ForgotPasswordPage() {
   const router = useRouter();
@@ -34,17 +35,17 @@ export default function ForgotPasswordPage() {
   };
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-6 py-12">
-      <div className="rounded-lg border border-border bg-card p-8 shadow-sm">
-        <h1 className="text-2xl font-bold tracking-tight">Forgot password</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Enter your verified account email to receive a password reset OTP.
+    <AuthSplitShell variant="onboarding" activeTab="reset-password" showTabs>
+      <div>
+        <h1 className="text-3xl font-bold tracking-tight text-white">Forgot password.</h1>
+        <p className="mt-1.5 text-sm text-slate-400">
+          Enter your verified email address to receive a password reset OTP.
         </p>
 
         <form onSubmit={(e) => void handleSubmit(e)} className="mt-6 space-y-4">
           <div>
-            <label htmlFor="email" className="block text-xs font-medium text-foreground">
-              Email address
+            <label htmlFor="email" className="mb-1.5 block text-xs font-medium text-slate-300">
+              Email Address
             </label>
             <input
               id="email"
@@ -53,34 +54,31 @@ export default function ForgotPasswordPage() {
               autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
+              placeholder="creator@creatiq.studio"
+              className="creatiq-input"
             />
           </div>
 
           {error && (
-            <p className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+            <p className="rounded-lg border border-red-500/30 bg-red-500/10 px-3.5 py-2.5 text-xs text-red-300">
               {error}
             </p>
           )}
 
-          <button
-            type="submit"
-            disabled={submitting}
-            className="w-full rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-60"
-          >
-            {submitting ? 'Requesting OTP...' : 'Send Reset OTP'}
+          <button type="submit" disabled={submitting} className="creatiq-btn-primary w-full">
+            {submitting ? 'Sending Reset OTP...' : 'Send Reset OTP'}
           </button>
         </form>
 
-        <div className="mt-6 flex items-center justify-between border-t border-border pt-4 text-xs text-muted-foreground">
-          <Link href="/login" className="hover:underline">
-            Back to Sign in
+        <div className="mt-6 flex items-center justify-between border-t border-white/10 pt-5 text-xs">
+          <Link href="/login" className="text-slate-400 hover:text-white">
+            Back to Sign In
           </Link>
-          <Link href="/reset-password" className="hover:underline">
+          <Link href="/reset-password" className="font-medium text-violet-400 hover:text-violet-300">
             Already have a reset OTP?
           </Link>
         </div>
       </div>
-    </main>
+    </AuthSplitShell>
   );
 }

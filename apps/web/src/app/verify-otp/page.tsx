@@ -8,6 +8,7 @@ import type { AuthSessionResponseDto, OtpChallengeDispatchDto } from '@creatiq/s
 import type { AppDispatch } from '@/store';
 import { setAuthenticatedUser } from '@/store/slices/authSlice';
 import { apiRequest } from '@/lib/apiClient';
+import { AuthSplitShell } from '@/components/auth/AuthSplitShell';
 
 function VerifyOtpForm() {
   const router = useRouter();
@@ -68,17 +69,17 @@ function VerifyOtpForm() {
   };
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-6 py-12">
-      <div className="rounded-lg border border-border bg-card p-8 shadow-sm">
-        <h1 className="text-2xl font-bold tracking-tight">Verify your email</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
+    <AuthSplitShell variant="onboarding" activeTab="verify-otp" showTabs>
+      <div>
+        <h1 className="text-3xl font-bold tracking-tight text-white">Verify your email.</h1>
+        <p className="mt-1.5 text-sm text-slate-400">
           Enter the one-time verification code delivered to your email inbox.
         </p>
 
         <form onSubmit={(e) => void handleVerify(e)} className="mt-6 space-y-4">
           <div>
-            <label htmlFor="email" className="block text-xs font-medium text-foreground">
-              Email address
+            <label htmlFor="email" className="mb-1.5 block text-xs font-medium text-slate-300">
+              Email Address
             </label>
             <input
               id="email"
@@ -86,13 +87,14 @@ function VerifyOtpForm() {
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
+              placeholder="creator@creatiq.studio"
+              className="creatiq-input"
             />
           </div>
 
           <div>
-            <label htmlFor="otp" className="block text-xs font-medium text-foreground">
-              OTP code
+            <label htmlFor="otp" className="mb-1.5 block text-xs font-medium text-slate-300">
+              Verification OTP Code
             </label>
             <input
               id="otp"
@@ -102,38 +104,34 @@ function VerifyOtpForm() {
               pattern="\d{4,8}"
               value={otp}
               onChange={(e) => setOtp(e.target.value)}
-              placeholder="6-digit code"
-              className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2 text-sm tracking-widest"
+              placeholder="Enter 6-digit code"
+              className="creatiq-input font-mono tracking-[0.25em]"
             />
           </div>
 
           {error && (
-            <p className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+            <p className="rounded-lg border border-red-500/30 bg-red-500/10 px-3.5 py-2.5 text-xs text-red-300">
               {error}
             </p>
           )}
 
           {message && (
-            <p className="rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-700">
+            <p className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2.5 text-xs text-emerald-300">
               {message}
             </p>
           )}
 
-          <button
-            type="submit"
-            disabled={submitting}
-            className="w-full rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-60"
-          >
+          <button type="submit" disabled={submitting} className="creatiq-btn-primary w-full">
             {submitting ? 'Verifying...' : 'Verify & Open Workspace'}
           </button>
         </form>
 
-        <div className="mt-4 flex items-center justify-between border-t border-border pt-4 text-xs">
+        <div className="mt-6 flex items-center justify-between border-t border-white/10 pt-5 text-xs">
           <button
             type="button"
             disabled={resending || cooldownSec > 0 || !email.trim()}
             onClick={() => void handleResend()}
-            className="text-primary hover:underline disabled:cursor-not-allowed disabled:opacity-50"
+            className="font-medium text-violet-400 hover:text-violet-300 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {cooldownSec > 0
               ? `Resend OTP in ${cooldownSec}s`
@@ -141,12 +139,12 @@ function VerifyOtpForm() {
                 ? 'Sending...'
                 : 'Resend OTP'}
           </button>
-          <Link href="/login" className="text-muted-foreground hover:underline">
-            Back to Sign in
+          <Link href="/login" className="text-slate-400 hover:text-white">
+            Back to Sign In
           </Link>
         </div>
       </div>
-    </main>
+    </AuthSplitShell>
   );
 }
 
@@ -154,7 +152,7 @@ export default function VerifyOtpPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center text-sm text-muted-foreground">
+        <div className="flex min-h-screen items-center justify-center bg-[#090B11] text-sm text-slate-400">
           Loading OTP verification...
         </div>
       }

@@ -177,30 +177,30 @@ export default function ProjectDetailPage() {
       refreshing={loading}
     >
       {error && (
-        <p className="mb-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+        <p className="mb-4 rounded-lg border border-red-500/30 bg-red-500/10 px-3.5 py-2.5 text-xs text-red-300">
           {error}
         </p>
       )}
       {notice && (
-        <p className="mb-4 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-700">
+        <p className="mb-4 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2.5 text-xs text-emerald-300">
           {notice}
         </p>
       )}
 
       {loading && !project ? (
-        <p className="text-sm text-muted-foreground">Loading project workspace...</p>
+        <p className="text-sm text-slate-400">Loading project workspace...</p>
       ) : project ? (
         <div className="grid gap-8 lg:grid-cols-5">
           <section className="space-y-6 lg:col-span-3">
             <form
               onSubmit={(e) => void handleSaveProject(e)}
-              className="rounded-lg border border-border bg-card p-6"
+              className="rounded-xl border border-white/10 bg-[#121622] p-6"
             >
-              <h2 className="text-base font-semibold">Project Configuration</h2>
+              <h2 className="text-base font-semibold text-white">Project Configuration</h2>
 
               <div className="mt-4 grid gap-4 sm:grid-cols-2">
                 <div>
-                  <label htmlFor="title" className="block text-xs font-medium">
+                  <label htmlFor="title" className="mb-1 block text-xs font-medium text-slate-300">
                     Title
                   </label>
                   <input
@@ -209,12 +209,15 @@ export default function ProjectDetailPage() {
                     required
                     value={project.title}
                     onChange={(e) => setProject({ ...project, title: e.target.value })}
-                    className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
+                    className="creatiq-input"
                   />
                 </div>
 
                 <div>
-                  <label htmlFor="projectType" className="block text-xs font-medium">
+                  <label
+                    htmlFor="projectType"
+                    className="mb-1 block text-xs font-medium text-slate-300"
+                  >
                     Project type
                   </label>
                   <select
@@ -237,7 +240,7 @@ export default function ProjectDetailPage() {
                         aspectRatio: nextRatio,
                       });
                     }}
-                    className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
+                    className="creatiq-input"
                   >
                     {PROJECT_TYPES.map((t) => (
                       <option key={t} value={t}>
@@ -248,7 +251,10 @@ export default function ProjectDetailPage() {
                 </div>
 
                 <div>
-                  <label htmlFor="aspectRatio" className="block text-xs font-medium">
+                  <label
+                    htmlFor="aspectRatio"
+                    className="mb-1 block text-xs font-medium text-slate-300"
+                  >
                     Aspect ratio
                   </label>
                   <select
@@ -257,7 +263,7 @@ export default function ProjectDetailPage() {
                     onChange={(e) =>
                       setProject({ ...project, aspectRatio: e.target.value as AspectRatio })
                     }
-                    className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
+                    className="creatiq-input"
                   >
                     {allowedRatios.map((r) => (
                       <option key={r} value={r}>
@@ -268,7 +274,10 @@ export default function ProjectDetailPage() {
                 </div>
 
                 <div>
-                  <label htmlFor="visualStyle" className="block text-xs font-medium">
+                  <label
+                    htmlFor="visualStyle"
+                    className="mb-1 block text-xs font-medium text-slate-300"
+                  >
                     Visual style
                   </label>
                   <select
@@ -280,7 +289,7 @@ export default function ProjectDetailPage() {
                         visualStyle: e.target.value as VisualStylePreset,
                       })
                     }
-                    className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
+                    className="creatiq-input"
                   >
                     {VISUAL_STYLE_PRESETS.map((s) => (
                       <option key={s} value={s}>
@@ -293,7 +302,10 @@ export default function ProjectDetailPage() {
                 {project.projectType === 'video_reel' && (
                   <>
                     <div>
-                      <label htmlFor="duration" className="block text-xs font-medium">
+                      <label
+                        htmlFor="duration"
+                        className="mb-1 block text-xs font-medium text-slate-300"
+                      >
                         Duration preset
                       </label>
                       <select
@@ -305,7 +317,7 @@ export default function ProjectDetailPage() {
                             durationPresetSec: Number(e.target.value) as DurationPresetSec,
                           })
                         }
-                        className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
+                        className="creatiq-input"
                       >
                         {DURATION_PRESETS.map((sec) => (
                           <option key={sec} value={sec}>
@@ -316,14 +328,17 @@ export default function ProjectDetailPage() {
                     </div>
 
                     <div>
-                      <label htmlFor="voiceId" className="block text-xs font-medium">
+                      <label
+                        htmlFor="voiceId"
+                        className="mb-1 block text-xs font-medium text-slate-300"
+                      >
                         Voice
                       </label>
                       <select
                         id="voiceId"
                         value={project.voiceId}
                         onChange={(e) => setProject({ ...project, voiceId: e.target.value })}
-                        className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
+                        className="creatiq-input"
                       >
                         {CURATED_ELEVENLABS_VOICES.map((v) => (
                           <option key={v.id} value={v.id}>
@@ -336,7 +351,7 @@ export default function ProjectDetailPage() {
                 )}
 
                 <div>
-                  <label htmlFor="status" className="block text-xs font-medium">
+                  <label htmlFor="status" className="mb-1 block text-xs font-medium text-slate-300">
                     Status
                   </label>
                   <select
@@ -345,7 +360,7 @@ export default function ProjectDetailPage() {
                     onChange={(e) =>
                       setProject({ ...project, status: e.target.value as ProjectStatus })
                     }
-                    className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
+                    className="creatiq-input"
                   >
                     {PROJECT_STATUSES.map((s) => (
                       <option key={s} value={s}>
@@ -357,7 +372,7 @@ export default function ProjectDetailPage() {
               </div>
 
               <div className="mt-4">
-                <label htmlFor="topic" className="block text-xs font-medium">
+                <label htmlFor="topic" className="mb-1 block text-xs font-medium text-slate-300">
                   Topic
                 </label>
                 <input
@@ -365,12 +380,12 @@ export default function ProjectDetailPage() {
                   type="text"
                   value={project.topic}
                   onChange={(e) => setProject({ ...project, topic: e.target.value })}
-                  className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
+                  className="creatiq-input"
                 />
               </div>
 
               <div className="mt-4">
-                <label htmlFor="context" className="block text-xs font-medium">
+                <label htmlFor="context" className="mb-1 block text-xs font-medium text-slate-300">
                   Context
                 </label>
                 <textarea
@@ -378,16 +393,12 @@ export default function ProjectDetailPage() {
                   rows={3}
                   value={project.context}
                   onChange={(e) => setProject({ ...project, context: e.target.value })}
-                  className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
+                  className="creatiq-input"
                 />
               </div>
 
               <div className="mt-5 flex items-center justify-between gap-4">
-                <button
-                  type="submit"
-                  disabled={saving}
-                  className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-60"
-                >
+                <button type="submit" disabled={saving} className="creatiq-btn-primary">
                   {saving ? 'Saving...' : 'Save Changes'}
                 </button>
 
@@ -395,7 +406,7 @@ export default function ProjectDetailPage() {
                   <button
                     type="button"
                     onClick={() => setConfirmDelete(true)}
-                    className="rounded-md border border-red-200 px-3 py-2 text-xs font-medium text-red-600 hover:bg-red-50"
+                    className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs font-medium text-red-300 hover:bg-red-500/20"
                   >
                     Delete Project
                   </button>
@@ -405,14 +416,14 @@ export default function ProjectDetailPage() {
                       type="button"
                       disabled={deletingProject}
                       onClick={() => void handleDeleteProject()}
-                      className="rounded-md bg-red-600 px-3 py-2 text-xs font-medium text-white disabled:opacity-60"
+                      className="rounded-lg bg-red-600 px-3 py-2 text-xs font-medium text-white hover:bg-red-700 disabled:opacity-60"
                     >
                       {deletingProject ? 'Deleting...' : 'Confirm Delete'}
                     </button>
                     <button
                       type="button"
                       onClick={() => setConfirmDelete(false)}
-                      className="rounded-md border border-border px-3 py-2 text-xs"
+                      className="creatiq-btn-secondary px-3 py-2 text-xs"
                     >
                       Cancel
                     </button>
@@ -421,8 +432,8 @@ export default function ProjectDetailPage() {
               </div>
             </form>
 
-            <div className="rounded-lg border border-border bg-card p-6">
-              <h2 className="text-base font-semibold">Project Media Assets</h2>
+            <div className="rounded-xl border border-white/10 bg-[#121622] p-6">
+              <h2 className="text-base font-semibold text-white">Project Media Assets</h2>
               <form
                 onSubmit={(e) => void handleUploadAsset(e)}
                 className="mt-3 flex flex-wrap items-center gap-3"
@@ -431,19 +442,19 @@ export default function ProjectDetailPage() {
                   type="file"
                   accept={ALLOWED_UPLOAD_MIME_TYPES.join(',')}
                   onChange={(e) => setSelectedFile(e.target.files?.[0] ?? null)}
-                  className="text-xs"
+                  className="text-xs text-slate-300 file:mr-3 file:rounded-lg file:border-0 file:bg-white/10 file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-white hover:file:bg-white/15"
                 />
                 <button
                   type="submit"
                   disabled={!selectedFile || uploading}
-                  className="rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground disabled:opacity-60"
+                  className="creatiq-btn-primary px-3 py-1.5 text-xs"
                 >
                   {uploading ? 'Uploading...' : 'Upload to Project'}
                 </button>
               </form>
 
               {assets.length === 0 ? (
-                <p className="mt-4 text-xs text-muted-foreground">
+                <p className="mt-4 text-xs text-slate-400">
                   No media files attached to this project yet.
                 </p>
               ) : (
@@ -451,11 +462,13 @@ export default function ProjectDetailPage() {
                   {assets.map((asset) => (
                     <div
                       key={asset.id}
-                      className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-background p-3 text-xs"
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/10 bg-[#191F2E] p-3 text-xs"
                     >
                       <div>
-                        <p className="font-medium">{asset.originalFilename || asset.id}</p>
-                        <p className="text-muted-foreground">
+                        <p className="font-medium text-white">
+                          {asset.originalFilename || asset.id}
+                        </p>
+                        <p className="text-slate-400">
                           {asset.mimeType} · {(asset.byteSize / 1024).toFixed(1)} KB
                         </p>
                       </div>
@@ -464,17 +477,17 @@ export default function ProjectDetailPage() {
                           href={asset.streamUrl}
                           target="_blank"
                           rel="noreferrer"
-                          className="text-primary hover:underline"
+                          className="text-violet-400 hover:text-violet-300"
                         >
                           Preview
                         </a>
-                        <a href={asset.downloadUrl} className="text-primary hover:underline">
+                        <a href={asset.downloadUrl} className="text-violet-400 hover:text-violet-300">
                           Download
                         </a>
                         <button
                           type="button"
                           onClick={() => void handleDeleteAsset(asset.id)}
-                          className="text-red-600 hover:underline"
+                          className="text-red-400 hover:text-red-300"
                         >
                           Remove
                         </button>
@@ -487,25 +500,25 @@ export default function ProjectDetailPage() {
           </section>
 
           <section className="space-y-6 lg:col-span-2">
-            <div className="rounded-lg border border-border bg-card p-6">
-              <h2 className="text-base font-semibold">Generation Pipeline Status</h2>
-              <p className="mt-2 text-xs text-muted-foreground">
+            <div className="rounded-xl border border-violet-500/25 bg-[#121622] p-6">
+              <h2 className="text-base font-semibold text-white">Generation Pipeline Status</h2>
+              <p className="mt-2 text-xs leading-relaxed text-slate-400">
                 Phase 2 establishes authenticated project storage and media isolation. Script
                 generation, storyboard approval, AI visual/voice generation, and Remotion rendering
                 will activate in Phases 3–6.
               </p>
             </div>
 
-            <div className="rounded-lg border border-border bg-card p-6">
-              <h2 className="text-base font-semibold">Project History</h2>
+            <div className="rounded-xl border border-white/10 bg-[#121622] p-6">
+              <h2 className="text-base font-semibold text-white">Project History</h2>
               {history.length === 0 ? (
-                <p className="mt-3 text-xs text-muted-foreground">No history events recorded.</p>
+                <p className="mt-3 text-xs text-slate-400">No history events recorded.</p>
               ) : (
                 <ul className="mt-3 space-y-3 text-xs">
                   {history.map((event) => (
-                    <li key={event.id} className="border-l-2 border-border pl-3">
-                      <p className="font-medium">{event.summary}</p>
-                      <p className="text-muted-foreground">
+                    <li key={event.id} className="border-l-2 border-violet-500/40 pl-3">
+                      <p className="font-medium text-slate-200">{event.summary}</p>
+                      <p className="text-slate-500">
                         {new Date(event.timestamp).toLocaleString()}
                       </p>
                     </li>

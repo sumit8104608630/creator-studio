@@ -3,8 +3,10 @@
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState, type FormEvent } from 'react';
+import { Eye, EyeOff } from 'lucide-react';
 import type { OtpChallengeDispatchDto } from '@creatiq/shared';
 import { apiRequest } from '@/lib/apiClient';
+import { AuthSplitShell } from '@/components/auth/AuthSplitShell';
 
 function ResetPasswordForm() {
   const router = useRouter();
@@ -13,6 +15,7 @@ function ResetPasswordForm() {
   const [email, setEmail] = useState(searchParams.get('email') ?? '');
   const [otp, setOtp] = useState('');
   const [newPassword, setNewPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [cooldownSec, setCooldownSec] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [resending, setResending] = useState(false);
@@ -64,17 +67,17 @@ function ResetPasswordForm() {
   };
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-6 py-12">
-      <div className="rounded-lg border border-border bg-card p-8 shadow-sm">
-        <h1 className="text-2xl font-bold tracking-tight">Reset password</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Enter your reset OTP and choose a new password. All existing sessions will be revoked.
+    <AuthSplitShell variant="onboarding" activeTab="reset-password" showTabs>
+      <div>
+        <h1 className="text-3xl font-bold tracking-tight text-white">Reset password.</h1>
+        <p className="mt-1.5 text-sm text-slate-400">
+          Enter your reset OTP and new password. All existing sessions will be signed out.
         </p>
 
         <form onSubmit={(e) => void handleReset(e)} className="mt-6 space-y-4">
           <div>
-            <label htmlFor="email" className="block text-xs font-medium text-foreground">
-              Email address
+            <label htmlFor="email" className="mb-1.5 block text-xs font-medium text-slate-300">
+              Email Address
             </label>
             <input
               id="email"
@@ -82,13 +85,14 @@ function ResetPasswordForm() {
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
+              placeholder="creator@creatiq.studio"
+              className="creatiq-input"
             />
           </div>
 
           <div>
-            <label htmlFor="otp" className="block text-xs font-medium text-foreground">
-              OTP code
+            <label htmlFor="otp" className="mb-1.5 block text-xs font-medium text-slate-300">
+              Reset OTP Code
             </label>
             <input
               id="otp"
@@ -98,55 +102,63 @@ function ResetPasswordForm() {
               pattern="\d{4,8}"
               value={otp}
               onChange={(e) => setOtp(e.target.value)}
-              className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2 text-sm tracking-widest"
+              placeholder="6-digit OTP"
+              className="creatiq-input font-mono tracking-[0.25em]"
             />
           </div>
 
           <div>
             <label
               htmlFor="newPassword"
-              className="block text-xs font-medium text-foreground"
+              className="mb-1.5 block text-xs font-medium text-slate-300"
             >
-              New password
+              New Password
             </label>
-            <input
-              id="newPassword"
-              type="password"
-              required
-              minLength={8}
-              value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-              className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
-            />
+            <div className="relative">
+              <input
+                id="newPassword"
+                type={showPassword ? 'text' : 'password'}
+                required
+                minLength={8}
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                placeholder="8+ characters with letters & numbers"
+                className="creatiq-input pr-10"
+              />
+              <button
+                type="button"
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                onClick={() => setShowPassword((prev) => !prev)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200"
+              >
+                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
           </div>
 
           {error && (
-            <p className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+            <p className="rounded-lg border border-red-500/30 bg-red-500/10 px-3.5 py-2.5 text-xs text-red-300">
               {error}
             </p>
           )}
 
           {message && (
-            <p className="rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-700">
+            <p className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2.5 text-xs text-emerald-300">
               {message}
             </p>
           )}
 
-          <button
-            type="submit"
-            disabled={submitting}
-            className="w-full rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-60"
-          >
-            {submitting ? 'Resetting password...' : 'Reset Password'}
+          <button type="submit" disabled={submitting} className="creatiq-btn-primary w-full">
+            {submitting ? 'Resetting Password...' : 'Reset Password'}
           </button>
         </form>
 
-        <div className="mt-4 flex items-center justify-between border-t border-border pt-4 text-xs">
+        <div className="mt-6 flex items-center justify-between border-t border-white/10 pt-5 text-xs">
           <button
             type="button"
             disabled={resending || cooldownSec > 0 || !email.trim()}
             onClick={() => void handleResend()}
-            className="text-primary hover:underline disabled:cursor-not-allowed disabled:opacity-50"
+            className="font-medium text-violet-400 hover:text-violet-300 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {cooldownSec > 0
               ? `Resend in ${cooldownSec}s`
@@ -154,12 +166,12 @@ function ResetPasswordForm() {
                 ? 'Sending...'
                 : 'Resend reset OTP'}
           </button>
-          <Link href="/login" className="text-muted-foreground hover:underline">
-            Back to Sign in
+          <Link href="/login" className="text-slate-400 hover:text-white">
+            Back to Sign In
           </Link>
         </div>
       </div>
-    </main>
+    </AuthSplitShell>
   );
 }
 
@@ -167,7 +179,7 @@ export default function ResetPasswordPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center text-sm text-muted-foreground">
+        <div className="flex min-h-screen items-center justify-center bg-[#090B11] text-sm text-slate-400">
           Loading password reset...
         </div>
       }

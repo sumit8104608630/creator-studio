@@ -3,19 +3,44 @@
 @tailwind utilities;
 
 :root {
-  --background: 0 0% 100%;
-  --foreground: 222.2 84% 4.9%;
-  --card: 0 0% 100%;
-  --card-foreground: 222.2 84% 4.9%;
-  --primary: 221.2 83.2% 53.3%;
-  --primary-foreground: 210 40% 98%;
-  --muted: 210 40% 96.1%;
-  --muted-foreground: 215.4 16.3% 46.9%;
-  --border: 214.3 31.8% 91.4%;
-  --radius: 0.625rem;
+  --background: 226 38% 6%;
+  --foreground: 220 20% 96%;
+  --card: 226 31% 10%;
+  --card-foreground: 220 20% 96%;
+  --primary: 263 83% 58%;
+  --primary-foreground: 0 0% 100%;
+  --muted: 225 27% 15%;
+  --muted-foreground: 220 14% 62%;
+  --border: 225 24% 18%;
+  --radius: 0.75rem;
+}
+
+html {
+  color-scheme: dark;
 }
 
 body {
   background-color: hsl(var(--background));
   color: hsl(var(--foreground));
+}
+
+.bg-creatiq-showcase {
+  background-color: #0e111b;
+  background-image:
+    radial-gradient(circle at 18% 20%, rgba(124, 58, 237, 0.16), transparent 45%),
+    radial-gradient(circle at 80% 80%, rgba(79, 70, 229, 0.12), transparent 45%),
+    radial-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 24px 24px;
+}
+
+.creatiq-input {
+  @apply w-full rounded-lg border border-white/10 bg-[#191F2E] px-3.5 py-2.5 text-sm text-foreground placeholder:text-slate-500 transition-colors focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary;
+}
+
+.creatiq-btn-primary {
+  @apply inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground shadow-[0_0_24px_rgba(124,58,237,0.35)] transition-all hover:bg-[#6D28D9] disabled:cursor-not-allowed disabled:opacity-60;
+}
+
+.creatiq-btn-secondary {
+  @apply inline-flex items-center justify-center gap-2 rounded-lg border border-white/10 bg-[#151A28] px-4 py-2.5 text-sm font-medium text-foreground transition-colors hover:border-white/20 hover:bg-[#1C2234] disabled:cursor-not-allowed disabled:opacity-60;
 }

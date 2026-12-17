@@ -6,6 +6,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import { RefreshCw } from 'lucide-react';
 import type { AppDispatch, RootState } from '@/store';
 import { fetchSystemHealth } from '@/store/slices/systemSlice';
+import { BrandLockup } from '@/components/ui/BrandLockup';
 import { cn } from '@/lib/utils';
 
 export default function HomePage() {
@@ -17,29 +18,24 @@ export default function HomePage() {
   }, [dispatch]);
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-3xl flex-col justify-center px-6 py-12">
-      <div className="rounded-lg border border-border bg-card p-8 shadow-sm">
+    <main className="bg-creatiq-showcase flex min-h-screen flex-col justify-center px-6 py-12">
+      <div className="mx-auto w-full max-w-3xl rounded-2xl border border-white/10 bg-[#121622]/95 p-8 shadow-2xl">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              Phase 2 Authentication & Workspace
-            </p>
-            <h1 className="mt-1 text-2xl font-bold tracking-tight">
-              Creatiq — AI Creator Studio
+            <BrandLockup href="/" />
+            <h1 className="mt-5 text-3xl font-bold tracking-tight text-white">
+              Your Ideas. Your Creative Universe.
             </h1>
-            <p className="mt-2 text-sm text-muted-foreground">
+            <p className="mt-2 max-w-xl text-sm text-slate-400">
               Isolated multi-user SaaS workspace with Argon2id sessions, live Email OTP
-              verification, and project asset management.
+              verification, and project media storage.
             </p>
           </div>
           <button
             type="button"
             onClick={() => void dispatch(fetchSystemHealth())}
             disabled={status === 'loading'}
-            className={cn(
-              'inline-flex items-center gap-2 rounded-md border border-border bg-background px-3 py-2 text-xs font-medium hover:bg-muted',
-              status === 'loading' && 'cursor-not-allowed opacity-70',
-            )}
+            className="creatiq-btn-secondary px-3 py-2 text-xs"
           >
             <RefreshCw className={cn('h-3.5 w-3.5', status === 'loading' && 'animate-spin')} />
             Refresh Health
@@ -47,22 +43,13 @@ export default function HomePage() {
         </div>
 
         <div className="mt-6 flex flex-wrap gap-3">
-          <Link
-            href="/login"
-            className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
-          >
+          <Link href="/login" className="creatiq-btn-primary">
             Sign in
           </Link>
-          <Link
-            href="/register"
-            className="rounded-md border border-border bg-background px-4 py-2 text-sm font-medium hover:bg-muted"
-          >
+          <Link href="/register" className="creatiq-btn-secondary">
             Create Account
           </Link>
-          <Link
-            href="/dashboard"
-            className="rounded-md border border-border bg-background px-4 py-2 text-sm font-medium hover:bg-muted"
-          >
+          <Link href="/dashboard" className="creatiq-btn-secondary">
             Open Workspace
           </Link>
         </div>
@@ -86,13 +73,13 @@ export default function HomePage() {
         </div>
 
         {error && (
-          <p className="mt-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+          <p className="mt-4 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-300">
             {error}
           </p>
         )}
 
         {health && (
-          <p className="mt-4 text-xs text-muted-foreground">
+          <p className="mt-4 text-xs text-slate-500">
             Last checked: {health.timestamp} ({health.environment})
           </p>
         )}
@@ -111,12 +98,12 @@ function StatusCard({
   healthy: boolean;
 }) {
   return (
-    <div className="rounded-md border border-border bg-background p-4">
-      <p className="text-xs font-medium text-muted-foreground">{label}</p>
+    <div className="rounded-xl border border-white/10 bg-[#191F2E] p-4">
+      <p className="text-xs font-medium text-slate-400">{label}</p>
       <p
         className={cn(
           'mt-1 text-base font-semibold',
-          healthy ? 'text-emerald-600' : 'text-amber-600',
+          healthy ? 'text-emerald-400' : 'text-amber-400',
         )}
       >
         {value}
