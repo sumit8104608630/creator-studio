@@ -1,5 +1,6 @@
 import type { NextFunction, Request, Response } from 'express';
 import type { ApiResponse } from '@creatiq/shared';
+import multer from 'multer';
 import { logger } from '../lib/logger.js';
 
 export class AppError extends Error {
@@ -42,6 +43,20 @@ export function errorHandler(
       },
     };
     res.status(err.statusCode).json(payload);
+    return;
+  }
+
+  if (err instanceof multer.MulterError) {
+    const statusCode = err.code === 'LIMIT_FILE_SIZE' ? 413 : 400;
+    const payload: ApiResponse<null> = {
+      success: false,
+      data: null,
+      error: {
+        code: err.code === 'LIMIT_FILE_SIZE' ? 'FILE_TOO_LARGE' : 'UPLOAD_ERROR',
+        message: err.message,
+      },
+    };
+    res.status(statusCode).json(payload);
     return;
   }
 

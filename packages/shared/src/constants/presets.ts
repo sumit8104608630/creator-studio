@@ -1,3 +1,9 @@
+export const PROJECT_TYPES = ['video_reel', 'instagram_image_post'] as const;
+export type ProjectType = (typeof PROJECT_TYPES)[number];
+
+export const PROJECT_STATUSES = ['draft', 'active', 'completed'] as const;
+export type ProjectStatus = (typeof PROJECT_STATUSES)[number];
+
 export const DURATION_PRESETS = [15, 30, 60, 90] as const;
 export type DurationPresetSec = (typeof DURATION_PRESETS)[number];
 
@@ -6,6 +12,39 @@ export type VideoAspectRatio = (typeof VIDEO_ASPECT_RATIOS)[number];
 
 export const IMAGE_POST_ASPECT_RATIOS = ['1:1', '4:5'] as const;
 export type ImagePostAspectRatio = (typeof IMAGE_POST_ASPECT_RATIOS)[number];
+
+export const ALL_ASPECT_RATIOS = ['9:16', '1:1', '16:9', '4:5'] as const;
+export type AspectRatio = (typeof ALL_ASPECT_RATIOS)[number];
+
+export const MEDIA_ASSET_TYPES = [
+  'scene_image',
+  'scene_audio',
+  'social_bg',
+  'social_composed',
+  'rendered_video',
+  'user_upload',
+] as const;
+export type MediaAssetType = (typeof MEDIA_ASSET_TYPES)[number];
+
+export const ALLOWED_UPLOAD_MIME_TYPES = [
+  'image/png',
+  'image/jpeg',
+  'image/webp',
+  'video/mp4',
+  'audio/mpeg',
+  'audio/wav',
+] as const;
+export type AllowedUploadMimeType = (typeof ALLOWED_UPLOAD_MIME_TYPES)[number];
+
+export const OTP_PURPOSES = ['register', 'reset_password'] as const;
+export type OtpPurpose = (typeof OTP_PURPOSES)[number];
+
+export const OTP_POLICY = {
+  TTL_MINUTES: 15,
+  RESEND_COOLDOWN_SEC: 60,
+  MAX_SEND_COUNT: 5,
+  MAX_VERIFY_ATTEMPTS: 5,
+} as const;
 
 export const VISUAL_STYLE_PRESETS = [
   'cinematic',
@@ -54,6 +93,7 @@ export const SYSTEM_QUEUES = {
   HEALTH: 'system-health',
   VIDEO_PIPELINE: 'video-pipeline',
   SOCIAL_RENDER: 'social-render',
+  CLEANUP: 'storage-cleanup',
 } as const;
 
 export interface CuratedVoiceOption {

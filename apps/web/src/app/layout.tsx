@@ -5,7 +5,7 @@ import './globals.css';
 
 export const metadata: Metadata = {
   title: 'Creatiq — AI Creator Studio',
-  description: 'Phase 1 Infrastructure Foundation',
+  description: 'Multi-user AI Creator Studio Workspace',
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

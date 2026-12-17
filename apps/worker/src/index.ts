@@ -1,5 +1,6 @@
 import { env } from './config/env.js';
 import { checkPostgresHealth, closePool } from './db/pool.js';
+import { startStorageCleanupWorker } from './jobs/storageCleanupWorker.js';
 import { logger } from './lib/logger.js';
 import {
   checkRedisHealth,
@@ -15,6 +16,7 @@ async function bootstrap(): Promise<void> {
   ]);
 
   const healthWorker = startHealthWorker(redis);
+  const cleanupHandle = startStorageCleanupWorker(redis);
 
   logger.info('Worker foundation started', {
     environment: env.NODE_ENV,
@@ -26,7 +28,8 @@ async function bootstrap(): Promise<void> {
 
   const shutdown = async (signal: string) => {
     logger.info('Shutting down worker', { signal });
-    await healthWorker.close();
+    cleanupHandle.stopSweepTimer();
+    await Promise.all([healthWorker.close(), cleanupHandle.worker.close()]);
     if (redis.status !== 'wait' && redis.status !== 'end') {
       await redis.quit().catch(() => {
         redis.disconnect();

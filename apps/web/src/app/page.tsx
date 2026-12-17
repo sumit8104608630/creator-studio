@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { RefreshCw } from 'lucide-react';
@@ -18,17 +19,17 @@ export default function HomePage() {
   return (
     <main className="mx-auto flex min-h-screen max-w-3xl flex-col justify-center px-6 py-12">
       <div className="rounded-lg border border-border bg-card p-8 shadow-sm">
-        <div className="flex items-start justify-between gap-4">
+        <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              Phase 1 Foundation
+              Phase 2 Authentication & Workspace
             </p>
             <h1 className="mt-1 text-2xl font-bold tracking-tight">
               Creatiq — AI Creator Studio
             </h1>
             <p className="mt-2 text-sm text-muted-foreground">
-              Monorepo infrastructure healthcheck via Next.js{' '}
-              <code className="rounded bg-muted px-1.5 py-0.5">/api/*</code> rewrite proxy.
+              Isolated multi-user SaaS workspace with Argon2id sessions, live Email OTP
+              verification, and project asset management.
             </p>
           </div>
           <button
@@ -36,16 +37,37 @@ export default function HomePage() {
             onClick={() => void dispatch(fetchSystemHealth())}
             disabled={status === 'loading'}
             className={cn(
-              'inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-opacity',
+              'inline-flex items-center gap-2 rounded-md border border-border bg-background px-3 py-2 text-xs font-medium hover:bg-muted',
               status === 'loading' && 'cursor-not-allowed opacity-70',
             )}
           >
-            <RefreshCw className={cn('h-4 w-4', status === 'loading' && 'animate-spin')} />
-            Refresh Status
+            <RefreshCw className={cn('h-3.5 w-3.5', status === 'loading' && 'animate-spin')} />
+            Refresh Health
           </button>
         </div>
 
-        <div className="mt-6 grid gap-3 sm:grid-cols-3">
+        <div className="mt-6 flex flex-wrap gap-3">
+          <Link
+            href="/login"
+            className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
+          >
+            Sign in
+          </Link>
+          <Link
+            href="/register"
+            className="rounded-md border border-border bg-background px-4 py-2 text-sm font-medium hover:bg-muted"
+          >
+            Create Account
+          </Link>
+          <Link
+            href="/dashboard"
+            className="rounded-md border border-border bg-background px-4 py-2 text-sm font-medium hover:bg-muted"
+          >
+            Open Workspace
+          </Link>
+        </div>
+
+        <div className="mt-8 grid gap-3 sm:grid-cols-3">
           <StatusCard
             label="API Server"
             value={health ? health.status.toUpperCase() : status === 'loading' ? 'CHECKING' : 'OFFLINE'}

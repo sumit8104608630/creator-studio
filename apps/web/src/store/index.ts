@@ -1,10 +1,14 @@
 import { configureStore } from '@reduxjs/toolkit';
+import { authReducer } from './slices/authSlice';
 import { systemReducer } from './slices/systemSlice';
+import { workspaceReducer } from './slices/workspaceSlice';
 
 export function makeStore() {
   return configureStore({
     reducer: {
       system: systemReducer,
+      auth: authReducer,
+      workspace: workspaceReducer,
     },
   });
 }

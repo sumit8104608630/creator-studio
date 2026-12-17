@@ -1,4 +1,4 @@
-import { Pool } from 'pg';
+import { Pool, type QueryResult, type QueryResultRow } from 'pg';
 import { resolvePostgresSsl, type DependencyState } from '@creatiq/shared';
 import { env } from '../config/env.js';
 import { logger } from '../lib/logger.js';
@@ -14,6 +14,13 @@ export const pool = new Pool({
 pool.on('error', (err) => {
   logger.error('Unexpected worker PostgreSQL error', { error: err.message });
 });
+
+export async function query<T extends QueryResultRow = QueryResultRow>(
+  text: string,
+  params?: unknown[],
+): Promise<QueryResult<T>> {
+  return pool.query<T>(text, params);
+}
 
 export async function checkPostgresHealth(): Promise<DependencyState> {
   try {

@@ -35,6 +35,38 @@ export const systemHealthQueue = new Queue(SYSTEM_QUEUES.HEALTH, {
   connection: redisConnection,
 });
 
+export const storageCleanupQueue = new Queue(SYSTEM_QUEUES.CLEANUP, {
+  connection: redisConnection,
+});
+
+export interface StorageCleanupJobPayload {
+  outboxIds: string[];
+  trigger: 'account_delete' | 'project_delete' | 'asset_delete';
+}
+
+export async function enqueueCleanupJobs(
+  outboxIds: string[],
+  trigger: StorageCleanupJobPayload['trigger'],
+): Promise<void> {
+  if (outboxIds.length === 0) return;
+  try {
+    await storageCleanupQueue.add(
+      'process-cleanup-outbox',
+      { outboxIds, trigger } satisfies StorageCleanupJobPayload,
+      {
+        removeOnComplete: 50,
+        removeOnFail: 100,
+      },
+    );
+  } catch (err) {
+    logger.warn('Failed to enqueue immediate storage cleanup notification; outbox poller will recover', {
+      trigger,
+      outboxCount: outboxIds.length,
+      error: err instanceof Error ? err.message : String(err),
+    });
+  }
+}
+
 export async function checkRedisHealth(): Promise<DependencyState> {
   try {
     const pingPromise = (async () => {
@@ -76,7 +108,7 @@ export async function enqueueAfterDbCommit<T>(
 }
 
 export async function closeQueueConnections(): Promise<void> {
-  await systemHealthQueue.close();
+  await Promise.all([systemHealthQueue.close(), storageCleanupQueue.close()]);
   if (redisConnection.status !== 'wait' && redisConnection.status !== 'end') {
     await redisConnection.quit().catch(() => {
       redisConnection.disconnect();
