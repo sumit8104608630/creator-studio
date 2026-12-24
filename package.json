@@ -17,6 +17,8 @@
     "migrate:up": "npm run migrate:up --workspace=@creatiq/api",
     "migrate:status": "npm run migrate:status --workspace=@creatiq/api",
     "test:phase2": "node tests/integration/verify_phase2.mjs",
+    "test:phase3a": "node tests/integration/verify_phase3a.mjs",
+    "test:phase3a:unit": "node tests/integration/verify_phase3a_unit.mjs",
     "test:e2e": "playwright test"
   },
   "devDependencies": {
