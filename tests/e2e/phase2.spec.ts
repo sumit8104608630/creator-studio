@@ -4,14 +4,17 @@ import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import http from 'node:http';
 import path from 'node:path';
-import dotenv from 'dotenv';
+import { requireTestDatabase } from '../lib/requireTestDatabase.mjs';
 
-dotenv.config({ path: path.resolve(process.cwd(), '.env') });
+const TEST_DATABASE_URL = requireTestDatabase();
 
-const LIVE_WEB_URL = 'http://localhost:3000';
 const ISOLATED_API_PORT = 4101;
 const ISOLATED_WEB_PORT = 3101;
 const ISOLATED_WEB_URL = `http://127.0.0.1:${ISOLATED_WEB_PORT}`;
+
+const LIVE_OTP_API_PORT = 4102;
+const LIVE_OTP_WEB_PORT = 3102;
+const LIVE_WEB_URL = `http://127.0.0.1:${LIVE_OTP_WEB_PORT}`;
 
 const SCREENSHOT_DIR =
   'C:/Users/User/.gemini/antigravity/brain/43b9c75f-06bf-41bc-9942-c262d2b60c0e/playwright_screenshots';
@@ -158,12 +161,46 @@ async function waitForHttpReady(url: string, timeoutMs = 30_000): Promise<void> 
 const runId = crypto.randomBytes(4).toString('hex');
 const liveRegEmail = `pw.live.${runId}@gmail.com`;
 const e2eEmail = `pw.e2e.${runId}@creatiq.studio`;
-const createdEmails = [liveRegEmail, e2eEmail];
+const e2eUser2Email = `pw.e2e.u2.${runId}@creatiq.studio`;
+const createdEmails = [liveRegEmail, e2eEmail, e2eUser2Email];
+
+function startUiApiProxy(webPort: number, apiPort: number): Promise<http.Server> {
+  const server = http.createServer((clientReq, clientRes) => {
+    const targetPort = clientReq.url?.startsWith('/api/') ? apiPort : 3000;
+    const upstreamReq = http.request(
+      {
+        hostname: '127.0.0.1',
+        port: targetPort,
+        path: clientReq.url,
+        method: clientReq.method,
+        headers: {
+          ...clientReq.headers,
+          host: `127.0.0.1:${targetPort}`,
+        },
+      },
+      (upstreamRes) => {
+        clientRes.writeHead(upstreamRes.statusCode ?? 502, upstreamRes.headers);
+        upstreamRes.pipe(clientRes);
+      },
+    );
+    upstreamReq.on('error', (err) => {
+      clientRes.statusCode = 502;
+      clientRes.end(err.message);
+    });
+    clientReq.pipe(upstreamReq);
+  });
+
+  return new Promise<http.Server>((resolve) => {
+    server.listen(webPort, '127.0.0.1', () => resolve(server));
+  });
+}
 
 test.describe('Phase 2 Full Browser & Responsive E2E Audit', () => {
   let otpServer: http.Server | null = null;
   let proxyServer: http.Server | null = null;
+  let liveOtpProxyServer: http.Server | null = null;
   let apiProc: ChildProcess | null = null;
+  let liveOtpApiProc: ChildProcess | null = null;
   const issuedOtps = new Map<string, string>();
 
   test.beforeAll(async () => {
@@ -217,6 +254,7 @@ test.describe('Phase 2 Full Browser & Responsive E2E Audit', () => {
 
     const isolatedEnv: NodeJS.ProcessEnv = {
       ...process.env,
+      DATABASE_URL: TEST_DATABASE_URL,
       API_PORT: String(ISOLATED_API_PORT),
       WEB_URL: ISOLATED_WEB_URL,
       STORAGE_ROOT: TEMP_STORAGE_ROOT,
@@ -224,50 +262,48 @@ test.describe('Phase 2 Full Browser & Responsive E2E Audit', () => {
       EMAIL_SERVICE_URL: `http://127.0.0.1:${otpAddress.port}`,
     };
 
+    const liveOtpEnv: NodeJS.ProcessEnv = {
+      ...process.env,
+      DATABASE_URL: TEST_DATABASE_URL,
+      API_PORT: String(LIVE_OTP_API_PORT),
+      WEB_URL: LIVE_WEB_URL,
+      STORAGE_ROOT: TEMP_STORAGE_ROOT,
+      EMAIL_MOCK_MODE: 'false',
+    };
+
     apiProc = spawn(process.execPath, ['apps/api/dist/index.js'], {
       cwd: process.cwd(),
       env: isolatedEnv,
       stdio: 'pipe',
     });
-    await waitForHttpReady(`http://127.0.0.1:${ISOLATED_API_PORT}/health`);
-
-    // Lightweight reverse proxy routing /api/* -> isolated API (:4101) and UI routes -> live Next (:3000)
-    proxyServer = http.createServer((clientReq, clientRes) => {
-      const targetPort = clientReq.url?.startsWith('/api/') ? ISOLATED_API_PORT : 3000;
-      const upstreamReq = http.request(
-        {
-          hostname: '127.0.0.1',
-          port: targetPort,
-          path: clientReq.url,
-          method: clientReq.method,
-          headers: {
-            ...clientReq.headers,
-            host: `127.0.0.1:${targetPort}`,
-          },
-        },
-        (upstreamRes) => {
-          clientRes.writeHead(upstreamRes.statusCode ?? 502, upstreamRes.headers);
-          upstreamRes.pipe(clientRes);
-        },
-      );
-      upstreamReq.on('error', (err) => {
-        clientRes.statusCode = 502;
-        clientRes.end(err.message);
-      });
-      clientReq.pipe(upstreamReq);
+    liveOtpApiProc = spawn(process.execPath, ['apps/api/dist/index.js'], {
+      cwd: process.cwd(),
+      env: liveOtpEnv,
+      stdio: 'pipe',
     });
 
-    await new Promise<void>((resolve) => {
-      proxyServer!.listen(ISOLATED_WEB_PORT, '127.0.0.1', () => resolve());
-    });
-    await waitForHttpReady(`${ISOLATED_WEB_URL}/login`);
+    await Promise.all([
+      waitForHttpReady(`http://127.0.0.1:${ISOLATED_API_PORT}/health`),
+      waitForHttpReady(`http://127.0.0.1:${LIVE_OTP_API_PORT}/health`),
+    ]);
+
+    proxyServer = await startUiApiProxy(ISOLATED_WEB_PORT, ISOLATED_API_PORT);
+    liveOtpProxyServer = await startUiApiProxy(LIVE_OTP_WEB_PORT, LIVE_OTP_API_PORT);
+    await Promise.all([
+      waitForHttpReady(`${ISOLATED_WEB_URL}/login`),
+      waitForHttpReady(`${LIVE_WEB_URL}/login`),
+    ]);
   });
 
   test.afterAll(async () => {
     if (proxyServer) {
       await new Promise<void>((resolve) => proxyServer!.close(() => resolve()));
     }
+    if (liveOtpProxyServer) {
+      await new Promise<void>((resolve) => liveOtpProxyServer!.close(() => resolve()));
+    }
     if (apiProc) apiProc.kill('SIGTERM');
+    if (liveOtpApiProc) liveOtpApiProc.kill('SIGTERM');
     if (otpServer) {
       await new Promise<void>((resolve) => otpServer!.close(() => resolve()));
     }
@@ -427,6 +463,76 @@ test.describe('Phase 2 Full Browser & Responsive E2E Audit', () => {
     const dlStat = await fs.stat(downloadedPath!);
     expect(dlStat.size).toBeGreaterThan(0);
     await checkResponsiveAndScreenshot(page, 'project-detail');
+
+    const projectAUrlMatch = page.url().match(/\/projects\/([0-9a-f-]+)/);
+    expect(projectAUrlMatch).toBeTruthy();
+    const projectAId = projectAUrlMatch![1];
+
+    // Extract User 1 asset ID from media stream URL on page for cross-user 404 test
+    const previewHref = await page.getByRole('link', { name: 'Preview' }).first().getAttribute('href');
+    expect(previewHref).toMatch(/^\/api\/v1\/media\/[0-9a-f-]+\/stream$/);
+
+    // 4b. Cross-user 404 isolation + Account deletion via real UI in separate browser context (User 2)
+    const browserInstance = page.context().browser()!;
+    const user2Context = await browserInstance.newContext();
+    const user2Page = await user2Context.newPage();
+    const user2Guards = attachPageGuards(user2Page);
+
+    await user2Page.goto(`${ISOLATED_WEB_URL}/register`, { waitUntil: 'networkidle' });
+    await user2Page.locator('#email').fill(e2eUser2Email);
+    await user2Page.locator('#password').fill(initialPassword);
+    await user2Page.locator('#confirmPassword').fill(initialPassword);
+    await user2Page.getByRole('button', { name: 'Create Account' }).click();
+    await expect(user2Page).toHaveURL(/\/verify-otp/);
+    await user2Page.locator('#otp').fill('739204');
+    await user2Page.getByRole('button', { name: 'Verify & Open Workspace' }).click();
+    await expect(user2Page).toHaveURL(/\/dashboard/);
+
+    // User 2 tries opening User 1's project URL & streaming User 1's media asset -> strictly 404
+    user2Guards.allowNextHttpError(`/api/v1/projects/${projectAId}`, 404);
+    user2Guards.allowNextHttpError(`/api/v1/projects/${projectAId}/history`, 404);
+    await user2Page.goto(`${ISOLATED_WEB_URL}/projects/${projectAId}`, { waitUntil: 'networkidle' });
+    await expect(user2Page.getByText('Project not found').first()).toBeVisible();
+
+    const crossMediaRes = await user2Page.request.get(`${ISOLATED_WEB_URL}${previewHref}`);
+    expect(crossMediaRes.status()).toBe(404);
+
+    // User 2 permanently deletes their own account via /settings UI -> redirects to /login & login fails 401
+    await user2Page.getByRole('link', { name: 'Settings' }).click();
+    await expect(user2Page).toHaveURL(/\/settings/);
+    await user2Page.locator('#password').fill(initialPassword);
+    await user2Page.locator('#confirmText').fill('DELETE');
+    await user2Page.getByRole('button', { name: 'Permanently Delete Account' }).click();
+    await expect(user2Page).toHaveURL(/\/login/);
+
+    user2Guards.allowNextHttpError('/api/v1/auth/login', 401);
+    await user2Page.locator('#email').fill(e2eUser2Email);
+    await user2Page.locator('#password').fill(initialPassword);
+    await user2Page.getByRole('button', { name: 'Sign In' }).click();
+    await expect(user2Page.getByText('Invalid email or password')).toBeVisible();
+
+    user2Guards.assertClean();
+    await user2Context.close();
+
+    // 4c. Create & verify video_reel project (9:16, 60s, adam) via /dashboard
+    await page.getByRole('link', { name: 'Dashboard' }).click();
+    await expect(page).toHaveURL(/\/dashboard/);
+    await page.locator('#projectType').selectOption('video_reel');
+    await page.locator('#title').fill('Phase 2 Video Reel Check');
+    await page.locator('#topic').fill('AI Studio 60s vertical reel');
+    await page.locator('#aspectRatio').selectOption('9:16');
+    await page.locator('#duration').selectOption('60');
+    await page.locator('#voiceId').selectOption('adam');
+    await page.getByRole('button', { name: 'Create Project' }).click();
+    await expect(page).toHaveURL(/\/projects\/[0-9a-f-]+/);
+    await expect(page.getByText('Video Reel · 9:16 · draft')).toBeVisible();
+    await page.getByRole('button', { name: 'Delete Project' }).click();
+    await page.getByRole('button', { name: 'Confirm Delete' }).click();
+    await expect(page).toHaveURL(/\/dashboard/);
+
+    // Re-open original User 1 project so /library and deletion steps continue cleanly
+    await page.getByRole('link', { name: /Phase 2 Audit Post Updated/ }).first().click();
+    await expect(page).toHaveURL(/\/projects\/[0-9a-f-]+/);
 
     // 5. Navigate to /library -> verify image preview + filter + dashboard counts + delete asset -> empty state
     await page.getByRole('link', { name: 'Media Library' }).click();

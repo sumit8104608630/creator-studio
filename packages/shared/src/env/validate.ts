@@ -12,6 +12,7 @@ const baseBackendSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   APP_NAME: z.string().min(1).default('Creatiq'),
   DATABASE_URL: z.string().min(1, 'DATABASE_URL is required'),
+  DATABASE_URL_TEST: z.string().optional().default(''),
   DATABASE_SSL: booleanFromEnv.default(false),
   REDIS_URL: z.string().optional().default(''),
   REDIS_HOST: z.string().min(1).default('127.0.0.1'),
@@ -35,6 +36,14 @@ const baseBackendSchema = z.object({
   MAX_SCRIPT_REGENS: z.coerce.number().int().positive().default(3),
 });
 
+const LOCALHOST_HOSTNAMES = new Set([
+  'localhost',
+  '127.0.0.1',
+  '0.0.0.0',
+  '::1',
+  '[::1]',
+]);
+
 function enforceProductionSafety(
   data: z.infer<typeof baseBackendSchema>,
   ctx: z.RefinementCtx,
@@ -47,12 +56,44 @@ function enforceProductionSafety(
     });
   }
 
-  if (data.NODE_ENV === 'production' && !data.EMAIL_SERVICE_URL) {
-    ctx.addIssue({
-      code: z.ZodIssueCode.custom,
-      path: ['EMAIL_SERVICE_URL'],
-      message: 'EMAIL_SERVICE_URL is required when NODE_ENV=production',
-    });
+  if (data.NODE_ENV === 'production') {
+    if (!data.EMAIL_SERVICE_URL) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['EMAIL_SERVICE_URL'],
+        message: 'EMAIL_SERVICE_URL is required when NODE_ENV=production',
+      });
+      return;
+    }
+
+    let parsedUrl: URL;
+    try {
+      parsedUrl = new URL(data.EMAIL_SERVICE_URL);
+    } catch {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['EMAIL_SERVICE_URL'],
+        message: 'EMAIL_SERVICE_URL must be a valid URL when NODE_ENV=production',
+      });
+      return;
+    }
+
+    if (parsedUrl.protocol !== 'https:') {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['EMAIL_SERVICE_URL'],
+        message: 'EMAIL_SERVICE_URL must use https:// when NODE_ENV=production',
+      });
+    }
+
+    const hostname = parsedUrl.hostname.toLowerCase();
+    if (LOCALHOST_HOSTNAMES.has(hostname) || hostname.endsWith('.localhost')) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['EMAIL_SERVICE_URL'],
+        message: 'EMAIL_SERVICE_URL cannot point to localhost when NODE_ENV=production',
+      });
+    }
   }
 }
 

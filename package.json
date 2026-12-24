@@ -16,6 +16,7 @@
     "lint": "eslint packages/shared/src apps/api/src apps/worker/src && npm run lint --workspace=@creatiq/web",
     "migrate:up": "npm run migrate:up --workspace=@creatiq/api",
     "migrate:status": "npm run migrate:status --workspace=@creatiq/api",
+    "test:phase2": "node tests/integration/verify_phase2.mjs",
     "test:e2e": "playwright test"
   },
   "devDependencies": {
