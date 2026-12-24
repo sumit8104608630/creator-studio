@@ -1,5 +1,4 @@
 import crypto from 'node:crypto';
-import fs from 'node:fs/promises';
 import {
   ALLOWED_UPLOAD_MIME_SET,
   type MediaAssetDto,
@@ -8,6 +7,7 @@ import {
 import { query, withTransaction } from '../../db/pool.js';
 import {
   buildAssetRelativePath,
+  getStorageProvider,
   removeLocalTarget,
   resolveSafeStoragePath,
   writeBufferToSafeStorage,
@@ -141,7 +141,7 @@ export async function createUploadedMediaAsset(
     input.mimeType,
   );
 
-  await writeBufferToSafeStorage(relativePath, input.buffer);
+  await writeBufferToSafeStorage(relativePath, input.buffer, input.mimeType);
 
   try {
     const inserted = await query<MediaAssetRow>(
@@ -182,14 +182,26 @@ export async function createUploadedMediaAsset(
   }
 }
 
-export async function getOwnedMediaAssetFile(
+export type MediaAssetAccess =
+  | {
+      mode: 'local';
+      absolutePath: string;
+      mimeType: string;
+      originalFilename: string;
+    }
+  | {
+      mode: 'signed_url';
+      signedUrl: string;
+      expiresInSec: number;
+      mimeType: string;
+      originalFilename: string;
+    };
+
+export async function getOwnedMediaAssetAccess(
   userId: string,
   assetId: string,
-): Promise<{
-  absolutePath: string;
-  mimeType: string;
-  originalFilename: string;
-}> {
+  disposition: 'inline' | 'attachment',
+): Promise<MediaAssetAccess> {
   const result = await query<{
     storage_path: string;
     mime_type: string;
@@ -209,21 +221,45 @@ export async function getOwnedMediaAssetFile(
     throw new AppError(404, 'MEDIA_ASSET_NOT_FOUND', 'Media asset not found');
   }
 
-  const absolutePath = resolveSafeStoragePath(asset.storage_path);
-  try {
-    const stat = await fs.stat(absolutePath);
-    if (!stat.isFile()) {
-      throw new AppError(404, 'MEDIA_FILE_MISSING', 'Media asset file is missing');
+  const originalFilename = asset.original_filename || `${assetId}`;
+  const provider = getStorageProvider();
+
+  if (provider.driver === 'r2') {
+    const exists = await provider.readObjectExists(asset.storage_path);
+    if (!exists) {
+      throw new AppError(404, 'MEDIA_FILE_MISSING', 'Media asset object is missing in R2 bucket');
     }
-  } catch (err) {
-    if (err instanceof AppError) throw err;
-    throw new AppError(404, 'MEDIA_FILE_MISSING', 'Media asset file could not be read');
+
+    const signed = await provider.getSignedReadUrl({
+      key: asset.storage_path,
+      contentType: asset.mime_type,
+      disposition,
+      filename: originalFilename,
+    });
+    if (!signed) {
+      throw new Error('R2StorageProvider returned null signed URL');
+    }
+
+    return {
+      mode: 'signed_url',
+      signedUrl: signed.url,
+      expiresInSec: signed.expiresInSec,
+      mimeType: asset.mime_type,
+      originalFilename,
+    };
+  }
+
+  const absolutePath = resolveSafeStoragePath(asset.storage_path);
+  const exists = await provider.readObjectExists(asset.storage_path);
+  if (!exists) {
+    throw new AppError(404, 'MEDIA_FILE_MISSING', 'Media asset file is missing');
   }
 
   return {
+    mode: 'local',
     absolutePath,
     mimeType: asset.mime_type,
-    originalFilename: asset.original_filename || `${assetId}`,
+    originalFilename,
   };
 }
 

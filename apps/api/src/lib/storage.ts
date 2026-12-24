@@ -1,43 +1,16 @@
-import fs from 'node:fs/promises';
-import path from 'node:path';
-import { env } from '../config/env.js';
-import { AppError } from '../middleware/errorHandler.js';
+import {
+  getStorageProvider,
+  getStorageRoot,
+  resolveSafeStoragePath,
+  validateRelativeStorageKey,
+} from './storageProvider.js';
 
-export function getStorageRoot(): string {
-  return path.resolve(env.STORAGE_ROOT);
-}
-
-/**
- * Validates and resolves a relative storage path strictly inside STORAGE_ROOT.
- * Rejects leading slashes, backslashes, '..' traversal segments, drive letters, and null bytes.
- */
-export function resolveSafeStoragePath(relativePath: string): string {
-  const trimmed = relativePath.trim();
-  if (
-    trimmed.length === 0 ||
-    trimmed.includes('\0') ||
-    trimmed.startsWith('/') ||
-    trimmed.includes('\\') ||
-    trimmed.includes('..') ||
-    trimmed.includes(':')
-  ) {
-    throw new AppError(400, 'INVALID_STORAGE_PATH', 'Invalid storage path');
-  }
-
-  const root = getStorageRoot();
-  const segments = trimmed.split('/').filter(Boolean);
-  if (segments.length === 0) {
-    throw new AppError(400, 'INVALID_STORAGE_PATH', 'Invalid storage path');
-  }
-
-  const resolved = path.resolve(root, ...segments);
-  const rootWithSep = root.endsWith(path.sep) ? root : `${root}${path.sep}`;
-  if (!resolved.startsWith(rootWithSep)) {
-    throw new AppError(400, 'INVALID_STORAGE_PATH', 'Storage path escapes storage root');
-  }
-
-  return resolved;
-}
+export {
+  getStorageProvider,
+  getStorageRoot,
+  resolveSafeStoragePath,
+  validateRelativeStorageKey,
+};
 
 const MIME_EXTENSION_MAP: Record<string, string> = {
   'image/png': '.png',
@@ -76,14 +49,19 @@ export function buildAssetRelativePath(
 export async function writeBufferToSafeStorage(
   relativePath: string,
   buffer: Buffer,
+  mimeType = 'application/octet-stream',
 ): Promise<string> {
-  const absolutePath = resolveSafeStoragePath(relativePath);
-  await fs.mkdir(path.dirname(absolutePath), { recursive: true });
-  await fs.writeFile(absolutePath, buffer);
-  return absolutePath;
+  const provider = getStorageProvider();
+  await provider.putObject({
+    key: relativePath,
+    body: buffer,
+    contentType: mimeType,
+  });
+  return provider.driver === 'local'
+    ? resolveSafeStoragePath(relativePath)
+    : validateRelativeStorageKey(relativePath);
 }
 
 export async function removeLocalTarget(relativePath: string): Promise<void> {
-  const absolutePath = resolveSafeStoragePath(relativePath);
-  await fs.rm(absolutePath, { recursive: true, force: true });
+  await getStorageProvider().deleteObjectOrPrefix(relativePath);
 }

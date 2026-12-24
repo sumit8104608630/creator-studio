@@ -16,7 +16,7 @@ import { validateQuery } from '../../middleware/validate.js';
 import {
   createUploadedMediaAsset,
   deleteOwnedMediaAsset,
-  getOwnedMediaAssetFile,
+  getOwnedMediaAssetAccess,
   listUserMediaAssets,
 } from './media.service.js';
 
@@ -110,14 +110,51 @@ mediaRouter.post(
   },
 );
 
+mediaRouter.get('/:assetId/signed-url', async (req, res, next) => {
+  try {
+    const assetId = parseUuidOrThrow(req.params.assetId);
+    const access = await getOwnedMediaAssetAccess(req.authUser!.id, assetId, 'inline');
+    if (access.mode === 'signed_url') {
+      res.setHeader('Cache-Control', 'no-store, private');
+      res.status(200).json({
+        success: true,
+        data: {
+          driver: 'r2',
+          url: access.signedUrl,
+          expiresInSec: access.expiresInSec,
+        },
+        error: null,
+      });
+      return;
+    }
+
+    res.status(200).json({
+      success: true,
+      data: {
+        driver: 'local',
+        url: `/api/v1/media/${assetId}/stream`,
+        expiresInSec: null,
+      },
+      error: null,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
 mediaRouter.get('/:assetId/stream', async (req, res, next) => {
   try {
     const assetId = parseUuidOrThrow(req.params.assetId);
-    const file = await getOwnedMediaAssetFile(req.authUser!.id, assetId);
-    res.setHeader('Content-Type', file.mimeType);
+    const access = await getOwnedMediaAssetAccess(req.authUser!.id, assetId, 'inline');
+    if (access.mode === 'signed_url') {
+      res.setHeader('Cache-Control', 'no-store, private');
+      res.redirect(302, access.signedUrl);
+      return;
+    }
+    res.setHeader('Content-Type', access.mimeType);
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Content-Disposition', 'inline');
-    res.sendFile(file.absolutePath);
+    res.sendFile(access.absolutePath);
   } catch (err) {
     next(err);
   }
@@ -126,12 +163,17 @@ mediaRouter.get('/:assetId/stream', async (req, res, next) => {
 mediaRouter.get('/:assetId/download', async (req, res, next) => {
   try {
     const assetId = parseUuidOrThrow(req.params.assetId);
-    const file = await getOwnedMediaAssetFile(req.authUser!.id, assetId);
-    const safeFilename = sanitizeDownloadFilename(file.originalFilename);
-    res.setHeader('Content-Type', file.mimeType);
+    const access = await getOwnedMediaAssetAccess(req.authUser!.id, assetId, 'attachment');
+    if (access.mode === 'signed_url') {
+      res.setHeader('Cache-Control', 'no-store, private');
+      res.redirect(302, access.signedUrl);
+      return;
+    }
+    const safeFilename = sanitizeDownloadFilename(access.originalFilename);
+    res.setHeader('Content-Type', access.mimeType);
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Content-Disposition', `attachment; filename="${safeFilename}"`);
-    res.sendFile(file.absolutePath);
+    res.sendFile(access.absolutePath);
   } catch (err) {
     next(err);
   }
