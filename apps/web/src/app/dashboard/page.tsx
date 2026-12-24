@@ -122,8 +122,8 @@ export default function DashboardPage() {
         </p>
       )}
 
-      <div className="mt-8 grid gap-8 lg:grid-cols-5">
-        <section className="rounded-xl border border-white/10 bg-[#121622] p-6 lg:col-span-2">
+      <div className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-5">
+        <section className="min-w-0 rounded-xl border border-white/10 bg-[#121622] p-5 sm:p-6 lg:col-span-2">
           <h2 className="text-base font-semibold text-white">New Project</h2>
           <p className="mt-1 text-xs text-slate-400">
             Choose format and workspace defaults. AI generation activates in Phase 3+.
@@ -294,7 +294,7 @@ export default function DashboardPage() {
           </form>
         </section>
 
-        <section className="space-y-6 lg:col-span-3">
+        <section className="min-w-0 space-y-6 lg:col-span-3">
           <div className="rounded-xl border border-white/10 bg-[#121622] p-6">
             <h2 className="text-base font-semibold text-white">Recent Projects</h2>
             {!dashboard || dashboard.recentProjects.length === 0 ? (

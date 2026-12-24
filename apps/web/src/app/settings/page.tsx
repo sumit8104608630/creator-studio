@@ -48,18 +48,18 @@ export default function SettingsPage() {
       title="Account Settings"
       subtitle="Manage your verified account profile and permanent account deletion."
     >
-      <div className="grid gap-6 lg:grid-cols-2">
-        <section className="rounded-xl border border-white/10 bg-[#121622] p-6">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <section className="min-w-0 rounded-xl border border-white/10 bg-[#121622] p-6">
           <h2 className="text-base font-semibold text-white">Profile</h2>
           {user && (
             <dl className="mt-4 space-y-3 text-xs">
               <div>
                 <dt className="text-slate-400">Account ID</dt>
-                <dd className="mt-0.5 font-mono text-slate-200">{user.id}</dd>
+                <dd className="mt-0.5 break-all font-mono text-slate-200">{user.id}</dd>
               </div>
               <div>
                 <dt className="text-slate-400">Normalized Email</dt>
-                <dd className="mt-0.5 font-medium text-white">{user.email}</dd>
+                <dd className="mt-0.5 break-all font-medium text-white">{user.email}</dd>
               </div>
               <div>
                 <dt className="text-slate-400">Verification Status</dt>
@@ -77,7 +77,7 @@ export default function SettingsPage() {
           )}
         </section>
 
-        <section className="rounded-xl border border-red-500/30 bg-[#121622] p-6">
+        <section className="min-w-0 rounded-xl border border-red-500/30 bg-[#121622] p-6">
           <h2 className="text-base font-semibold text-red-400">Delete Account</h2>
           <p className="mt-1 text-xs leading-relaxed text-slate-400">
             Deleting your account immediately revokes all sessions, cascades deletion across all

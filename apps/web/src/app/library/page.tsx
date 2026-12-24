@@ -102,12 +102,12 @@ export default function MediaLibraryPage() {
             type="file"
             accept={ALLOWED_UPLOAD_MIME_TYPES.join(',')}
             onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-            className="text-xs text-slate-300 file:mr-3 file:rounded-lg file:border-0 file:bg-white/10 file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-white hover:file:bg-white/15"
+            className="w-full max-w-full text-xs text-slate-300 file:mr-3 file:rounded-lg file:border-0 file:bg-white/10 file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-white hover:file:bg-white/15 sm:w-auto"
           />
           <select
             value={uploadProjectId}
             onChange={(e) => setUploadProjectId(e.target.value)}
-            className="rounded-lg border border-white/10 bg-[#191F2E] px-3 py-1.5 text-xs text-white"
+            className="w-full max-w-full rounded-lg border border-white/10 bg-[#191F2E] px-3 py-1.5 text-xs text-white sm:w-auto"
           >
             <option value="">Unassigned (Personal Library)</option>
             {projects.map((p) => (
@@ -126,12 +126,12 @@ export default function MediaLibraryPage() {
         </form>
       </div>
 
-      <div className="mt-6 flex items-center justify-between gap-4">
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-4">
         <h2 className="text-base font-semibold text-white">Your Assets ({mediaAssets.length})</h2>
         <select
           value={selectedProjectFilter}
           onChange={(e) => setSelectedProjectFilter(e.target.value)}
-          className="rounded-lg border border-white/10 bg-[#121622] px-3 py-1.5 text-xs text-white"
+          className="w-full max-w-full rounded-lg border border-white/10 bg-[#121622] px-3 py-1.5 text-xs text-white sm:w-auto"
         >
           <option value="">All Projects & Library</option>
           {projects.map((p) => (
@@ -197,7 +197,11 @@ export default function MediaLibraryPage() {
               </div>
 
               <div className="mt-4 flex items-center justify-between border-t border-white/10 pt-3 text-xs">
-                <a href={asset.downloadUrl} className="text-violet-400 hover:text-violet-300">
+                <a
+                  href={asset.downloadUrl}
+                  download={asset.originalFilename || undefined}
+                  className="text-violet-400 hover:text-violet-300"
+                >
                   Download
                 </a>
                 <button

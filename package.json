@@ -15,10 +15,12 @@
     "typecheck": "npm run typecheck --workspace=@creatiq/shared && npm run typecheck --workspace=@creatiq/api && npm run typecheck --workspace=@creatiq/worker && npm run typecheck --workspace=@creatiq/web",
     "lint": "eslint packages/shared/src apps/api/src apps/worker/src && npm run lint --workspace=@creatiq/web",
     "migrate:up": "npm run migrate:up --workspace=@creatiq/api",
-    "migrate:status": "npm run migrate:status --workspace=@creatiq/api"
+    "migrate:status": "npm run migrate:status --workspace=@creatiq/api",
+    "test:e2e": "playwright test"
   },
   "devDependencies": {
     "@eslint/js": "^9.22.0",
+    "@playwright/test": "^1.66.1",
     "eslint": "^9.22.0",
     "globals": "^16.0.0",
     "typescript": "^5.8.2",

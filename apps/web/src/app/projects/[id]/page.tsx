@@ -190,8 +190,8 @@ export default function ProjectDetailPage() {
       {loading && !project ? (
         <p className="text-sm text-slate-400">Loading project workspace...</p>
       ) : project ? (
-        <div className="grid gap-8 lg:grid-cols-5">
-          <section className="space-y-6 lg:col-span-3">
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-5">
+          <section className="min-w-0 space-y-6 lg:col-span-3">
             <form
               onSubmit={(e) => void handleSaveProject(e)}
               className="rounded-xl border border-white/10 bg-[#121622] p-6"
@@ -442,7 +442,7 @@ export default function ProjectDetailPage() {
                   type="file"
                   accept={ALLOWED_UPLOAD_MIME_TYPES.join(',')}
                   onChange={(e) => setSelectedFile(e.target.files?.[0] ?? null)}
-                  className="text-xs text-slate-300 file:mr-3 file:rounded-lg file:border-0 file:bg-white/10 file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-white hover:file:bg-white/15"
+                  className="w-full max-w-full text-xs text-slate-300 file:mr-3 file:rounded-lg file:border-0 file:bg-white/10 file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-white hover:file:bg-white/15 sm:w-auto"
                 />
                 <button
                   type="submit"
@@ -481,7 +481,11 @@ export default function ProjectDetailPage() {
                         >
                           Preview
                         </a>
-                        <a href={asset.downloadUrl} className="text-violet-400 hover:text-violet-300">
+                        <a
+                          href={asset.downloadUrl}
+                          download={asset.originalFilename || undefined}
+                          className="text-violet-400 hover:text-violet-300"
+                        >
                           Download
                         </a>
                         <button
@@ -499,7 +503,7 @@ export default function ProjectDetailPage() {
             </div>
           </section>
 
-          <section className="space-y-6 lg:col-span-2">
+          <section className="min-w-0 space-y-6 lg:col-span-2">
             <div className="rounded-xl border border-violet-500/25 bg-[#121622] p-6">
               <h2 className="text-base font-semibold text-white">Generation Pipeline Status</h2>
               <p className="mt-2 text-xs leading-relaxed text-slate-400">
