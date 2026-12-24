@@ -4,3 +4,4 @@ export * from './env/validate.js';
 export * from './schemas/auth.js';
 export * from './schemas/projects.js';
 export * from './schemas/media.js';
+export * from './schemas/jobs.js';

@@ -1,0 +1,153 @@
+import type { Redis } from 'ioredis';
+import { Queue } from 'bullmq';
+import { SYSTEM_QUEUES, type JobType } from '@creatiq/shared';
+import { query, pool } from '../db/pool.js';
+import { logger } from '../lib/logger.js';
+
+interface UnenqueuedJobRow {
+  id: string;
+  user_id: string;
+  project_id: string;
+  job_type: JobType;
+}
+
+export interface JobOutboxSweepOptions {
+  batchSize?: number;
+  enqueueFn?: (job: UnenqueuedJobRow) => Promise<string>;
+}
+
+export interface JobOutboxSweepResult {
+  recoveredCount: number;
+  failedCount: number;
+}
+
+/**
+ * Sweeps generation_jobs rows committed with enqueue_status IN ('pending', 'failed')
+ * and status IN ('PENDING', 'VALIDATING') so a process crash between DB commit and
+ * BullMQ enqueue cannot lose a job.
+ */
+export async function sweepPendingJobOutbox(
+  redisConnection: Redis | null,
+  options: JobOutboxSweepOptions = {},
+): Promise<JobOutboxSweepResult> {
+  const batchSize = options.batchSize ?? 25;
+  const client = await pool.connect();
+
+  let claimed: UnenqueuedJobRow[] = [];
+  try {
+    await client.query('BEGIN');
+    const selectRes = await client.query<UnenqueuedJobRow>(
+      `
+      SELECT id, user_id, project_id, job_type
+      FROM generation_jobs
+      WHERE enqueue_status IN ('pending', 'failed')
+        AND status IN ('PENDING', 'VALIDATING')
+      ORDER BY created_at ASC
+      LIMIT $1
+      FOR UPDATE SKIP LOCKED
+      `,
+      [batchSize],
+    );
+    claimed = selectRes.rows;
+    await client.query('COMMIT');
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw err;
+  } finally {
+    client.release();
+  }
+
+  if (claimed.length === 0) {
+    return { recoveredCount: 0, failedCount: 0 };
+  }
+
+  const queues = new Map<JobType, Queue>();
+  const getQueue = (jobType: JobType): Queue => {
+    const existing = queues.get(jobType);
+    if (existing) return existing;
+    if (!redisConnection) {
+      throw new Error('Redis connection required to enqueue recovered job');
+    }
+    const queueName =
+      jobType === 'video_generation'
+        ? SYSTEM_QUEUES.VIDEO_PIPELINE
+        : jobType === 'social_post_generation'
+          ? SYSTEM_QUEUES.SOCIAL_RENDER
+          : SYSTEM_QUEUES.FAKE_TEST;
+    const queue = new Queue(queueName, { connection: redisConnection });
+    queues.set(jobType, queue);
+    return queue;
+  };
+
+  let recoveredCount = 0;
+  let failedCount = 0;
+
+  try {
+    for (const job of claimed) {
+      try {
+        const bullmqJobId = options.enqueueFn
+          ? await options.enqueueFn(job)
+          : String(
+              (
+                await getQueue(job.job_type).add(
+                  job.job_type,
+                  { jobId: job.id, userId: job.user_id, projectId: job.project_id },
+                  { jobId: job.id, attempts: 1, removeOnComplete: 100, removeOnFail: 200 },
+                )
+              ).id ?? job.id,
+            );
+
+        await query(
+          `
+          UPDATE generation_jobs
+          SET enqueue_status = 'enqueued',
+              enqueue_attempts = enqueue_attempts + 1,
+              enqueued_at = COALESCE(enqueued_at, NOW()),
+              bullmq_job_id = $2,
+              error_code = NULL,
+              error_message = NULL
+          WHERE id = $1
+          `,
+          [job.id, bullmqJobId],
+        );
+        recoveredCount += 1;
+      } catch (err) {
+        failedCount += 1;
+        const msg = err instanceof Error ? err.message : String(err);
+        await query(
+          `
+          UPDATE generation_jobs
+          SET enqueue_status = 'failed',
+              enqueue_attempts = enqueue_attempts + 1,
+              error_code = 'ENQUEUE_RECOVERY_FAILED',
+              error_message = $2
+          WHERE id = $1
+          `,
+          [job.id, msg.slice(0, 500)],
+        );
+        logger.warn('Failed to sweep pending generation job enqueue', {
+          jobId: job.id,
+          error: msg,
+        });
+      }
+    }
+  } finally {
+    await Promise.all([...queues.values()].map((q) => q.close().catch(() => undefined)));
+  }
+
+  return { recoveredCount, failedCount };
+}
+
+export function startJobOutboxSweeper(connection: Redis): { stop: () => void } {
+  const intervalHandle = setInterval(() => {
+    void sweepPendingJobOutbox(connection).catch((err) => {
+      logger.error('Periodic job outbox sweep failed', {
+        error: err instanceof Error ? err.message : String(err),
+      });
+    });
+  }, 15_000);
+
+  return {
+    stop: () => clearInterval(intervalHandle),
+  };
+}

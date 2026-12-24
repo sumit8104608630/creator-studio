@@ -72,6 +72,13 @@ export const PIPELINE_STAGES = [
 ] as const;
 export type PipelineStageCode = (typeof PIPELINE_STAGES)[number];
 
+export const JOB_TYPES = [
+  'video_generation',
+  'social_post_generation',
+  'fake_test',
+] as const;
+export type JobType = (typeof JOB_TYPES)[number];
+
 export const JOB_STATUSES = [
   'PENDING',
   'VALIDATING',
@@ -85,6 +92,7 @@ export const JOB_STATUSES = [
   'QUALITY_CHECK',
   'COMPLETED',
   'FAILED',
+  'UNKNOWN',
   'CANCELLED',
 ] as const;
 export type JobStatus = (typeof JOB_STATUSES)[number];
@@ -94,6 +102,7 @@ export const SYSTEM_QUEUES = {
   VIDEO_PIPELINE: 'video-pipeline',
   SOCIAL_RENDER: 'social-render',
   CLEANUP: 'storage-cleanup',
+  FAKE_TEST: 'fake-test',
 } as const;
 
 export interface CuratedVoiceOption {

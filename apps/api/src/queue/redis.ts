@@ -39,6 +39,26 @@ export const storageCleanupQueue = new Queue(SYSTEM_QUEUES.CLEANUP, {
   connection: redisConnection,
 });
 
+export const videoPipelineQueue = new Queue(SYSTEM_QUEUES.VIDEO_PIPELINE, {
+  connection: redisConnection,
+});
+
+export const socialRenderQueue = new Queue(SYSTEM_QUEUES.SOCIAL_RENDER, {
+  connection: redisConnection,
+});
+
+export const fakeTestQueue = new Queue(SYSTEM_QUEUES.FAKE_TEST, {
+  connection: redisConnection,
+});
+
+export function getQueueForJobType(
+  jobType: 'video_generation' | 'social_post_generation' | 'fake_test',
+): Queue {
+  if (jobType === 'video_generation') return videoPipelineQueue;
+  if (jobType === 'social_post_generation') return socialRenderQueue;
+  return fakeTestQueue;
+}
+
 export interface StorageCleanupJobPayload {
   outboxIds: string[];
   trigger: 'account_delete' | 'project_delete' | 'asset_delete';
@@ -108,7 +128,13 @@ export async function enqueueAfterDbCommit<T>(
 }
 
 export async function closeQueueConnections(): Promise<void> {
-  await Promise.all([systemHealthQueue.close(), storageCleanupQueue.close()]);
+  await Promise.all([
+    systemHealthQueue.close(),
+    storageCleanupQueue.close(),
+    videoPipelineQueue.close(),
+    socialRenderQueue.close(),
+    fakeTestQueue.close(),
+  ]);
   if (redisConnection.status !== 'wait' && redisConnection.status !== 'end') {
     await redisConnection.quit().catch(() => {
       redisConnection.disconnect();

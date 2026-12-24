@@ -6,6 +6,7 @@ import { env } from './config/env.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 import { accountRouter } from './modules/account/account.routes.js';
 import { authRouter } from './modules/auth/auth.routes.js';
+import { jobsRouter } from './modules/jobs/jobs.routes.js';
 import { mediaRouter } from './modules/media/media.routes.js';
 import { dashboardRouter, projectsRouter } from './modules/projects/projects.routes.js';
 import { healthRouter } from './routes/health.js';
@@ -31,6 +32,7 @@ export function createApp() {
   app.use('/api/v1/account', accountRouter);
   app.use('/api/v1/dashboard', dashboardRouter);
   app.use('/api/v1/projects', projectsRouter);
+  app.use('/api/v1/jobs', jobsRouter);
   app.use('/api/v1/media', mediaRouter);
 
   app.use(notFoundHandler);
