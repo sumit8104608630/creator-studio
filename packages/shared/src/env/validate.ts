@@ -41,6 +41,10 @@ const baseBackendSchema = z.object({
   MAX_SCENES_PER_VIDEO: z.coerce.number().int().positive().default(12),
   DAILY_JOB_LIMIT: z.coerce.number().int().positive().default(10),
   MAX_SCRIPT_REGENS: z.coerce.number().int().positive().default(3),
+  AI_GENERATION_ENABLED: booleanFromEnv.default(true),
+  MAX_DAILY_USER_COST_USD: z.coerce.number().positive().default(0.5),
+  MAX_DAILY_GLOBAL_COST_USD: z.coerce.number().positive().default(3),
+  BUDGET_TIMEZONE: z.string().min(1).default('Asia/Kolkata'),
 });
 
 const LOCALHOST_HOSTNAMES = new Set([

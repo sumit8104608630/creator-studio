@@ -12,6 +12,7 @@ import { query, withTransaction } from '../../db/pool.js';
 import { logger } from '../../lib/logger.js';
 import { AppError } from '../../middleware/errorHandler.js';
 import { getQueueForJobType } from '../../queue/redis.js';
+import { assertAiGenerationEnabled } from '../usage/budget.service.js';
 
 interface GenerationJobRow {
   id: string;
@@ -147,6 +148,8 @@ export async function createOrGetIdempotentJob(
   },
   options: DispatchJobOptions = {},
 ): Promise<CreateGenerationJobResultDto> {
+  assertAiGenerationEnabled();
+
   const committed = await withTransaction(async (client) => {
     const projectRes = await client.query<{ id: string }>(
       `SELECT id FROM projects WHERE id = $1 AND user_id = $2 LIMIT 1`,
