@@ -61,7 +61,7 @@
 - **Expected System Behavior:** Revoke/disconnect connected OAuth credentials, remove or anonymize/retain user projects, media assets, and records per documented deletion/retention policy (`OD20`).
 - **Dependencies:** `A03`, `I03`, Storage cleanup, Meta data-deletion callback evaluation (`OD20`).
 - **Acceptance Criteria:** User can request deletion; associated data and connected credentials follow documented deletion and retention rules.
-- **Implementation Considerations:** Must support asynchronous cleanup of private object storage/local files and Meta deletion callback if required.
+- **Implementation Considerations:** Must support asynchronous cleanup of Cloudinary authenticated assets (`invalidate: true`) / local files via `storage_cleanup_outbox` and Meta deletion callback if required.
 
 ### `A06` — Ownership and Access (`P0`, `PRD-DEFINED`)
 - **Description:** Enforce strict user-level authorization on every resource.

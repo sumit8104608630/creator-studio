@@ -53,7 +53,7 @@ Each adapter contract must normalize:
 
 ## 4. Storage & Infrastructure Integrations (`OD12`, `OD13`, `OD19` `PENDING`)
 
-- **Object Storage (`OD13`):** Local filesystem for early dev; private object storage with short-lived signed/controlled URLs for hosted production and Meta media ingestion.
+- **Object Storage (`OD13`):** Local filesystem for isolated dev; **Cloudinary (`type: "authenticated"`)** via official Node SDK in `apps/api` and `apps/worker` (`STORAGE_DRIVER=cloudinary`, mandatory in production), serving originals through backend proxy routes (`/media/:id/stream`, `/download`) with HTTP `Range` support and zero Cloudinary URLs exposed to browsers.
 - **Queue / Cache (`OD12`):** Redis + BullMQ for async job execution, bounded retries, and P1 scheduling (`OD16`); hosting/cost pending.
 - **Deployment (`OD19`):** Vercel / Render or equivalent candidates — selection deferred until validating background worker runtime, Remotion/FFmpeg dependencies, private storage, and outbound Meta media fetch behavior.
 - **Email OTP Microservice (`A01` — `APPROVED`):** Registration verification uses **Email OTP** dispatched via an external/user-provided Email OTP microservice (configured via server-side URL/credentials).

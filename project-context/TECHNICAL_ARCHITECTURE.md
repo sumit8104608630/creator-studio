@@ -10,7 +10,7 @@
 1. **Non-Blocking API:** Keep the Application API responsive; run AI generation, audio processing, rendering, and Meta container polling as background jobs.
 2. **Adapter Isolation:** Separate AI provider adapters (LLM, image, video, TTS, STT) from core project and content domain models.
 3. **Durable Stage Persistence:** Persist job and pipeline stage state (`P1`–`P11`) in PostgreSQL.
-4. **Controlled Media Access:** Use private object storage in hosted environments with short-lived/signed or access-controlled URLs (especially for Meta fetchable media).
+4. **Controlled Media Access:** Use **Cloudinary (`type: "authenticated"`)** (originals only, zero transformations) accessed strictly through authenticated Express proxy routes (`/media/:assetId/stream` & `/download`) without exposing Cloudinary URLs to browsers.
 5. **Server-Side Secrets:** Keep all AI API keys, signing keys, and Meta OAuth tokens strictly on the server, encrypted at rest.
 6. **Platform-Neutral Core:** Keep publishing adapters (`M5` Instagram first) independent from the content-generation pipeline (`M3`/`M4`).
 
@@ -29,7 +29,7 @@
 | **Queue / Cache** | BullMQ + Redis | `PROPOSED` / `PENDING` (`OD12`) | Background job queues, retries, delayed/scheduled jobs, progress tracking | Hosting/cost (`OD12`); POC may defer (`Section 8.2`) |
 | **AI / Media Worker** | Node.js (BullMQ + TypeScript) primary; Python FastAPI only where needed | `APPROVED` (`OD10`) | Primary async orchestration, model adapters, audio utilities, STT/TTS alignment, and media integration; Python FastAPI microservice added only if a specific task requires Python | Select Python tasks only if needed |
 | **Video Rendering** | Remotion + FFmpeg | `PRD-DEFINED` candidate / `PENDING` license (`OD09`) | Timeline composition, still-image motion, audio mixing/ducking, subtitle overlay, encoding, `ffprobe` QC | Verify Remotion license eligibility (`OD09`) |
-| **Media Storage** | Local filesystem (dev) → Private object storage (hosted) | `PRD-DEFINED` direction / `PENDING` provider (`OD13`) | Asset storage and short-lived fetchable URLs for Meta publishing | Select S3/R2/GCS-equivalent provider & URL expiry (`OD13`) |
+| **Media Storage** | **Local filesystem (dev only) & Cloudinary (`authenticated`, prod)** | `APPROVED` (`OD13` updated in Phase 3A) | Server-side streaming uploads (`overwrite: false`), originals-only storage, Express proxy streaming with HTTP `Range`, and outbox deletion (`invalidate: true`) | None (`R2/S3` replaced by `Cloudinary`) |
 | **AI Provider Layer** | Modular adapters (LLM, Image, Video, TTS, STT) | `PRD-DEFINED` pattern / `PENDING` vendors (`OD04`–`OD08`) | Normalized job creation, polling, output retrieval, error mapping, cost telemetry | Provider benchmarks & commercial licensing |
 | **Social Platform** | Official Meta Instagram Platform APIs | `PRD-DEFINED` (for IG integration) | OAuth connection, media container creation, status polling, publishing, token lifecycle | Login path & App Review (`OD14`, `OD15`) |
 | **Deployment** | Vercel / Render or equivalent candidates | `PENDING` (`OD19`) | Hosting web frontend, API, background workers, Redis, DB | Validate worker runtime, FFmpeg/Remotion & outbound media |
@@ -54,7 +54,7 @@
   - Probing actual TTS duration and adjusting `Scene` timings.
   - Running Remotion + FFmpeg composition, audio mixing/ducking, subtitle burning/formatting, and `ffprobe` quality validation.
 - Writing `JobStage` inputs, outputs, attempts, errors, and `UsageRecord` costs back to PostgreSQL after every stage.
-- Storing generated artifacts in Local FS (dev) or Private Object Storage (hosted).
+- Storing generated originals in **Cloudinary (`type: "authenticated"`)** (or local `./storage/` in non-production dev).
 
 ### 3.3 Prototype Simplification Option (`PROPOSED` — PRD Section 8.2)
 - A local proof of concept *may* start with **Next.js + Node/Express + PostgreSQL + Remotion + FFmpeg + 1 text/TTS provider**, adding **Redis/BullMQ** and a **Python worker** as asynchronous workloads or Python-native AI integrations require them. This is a sequencing option, not a locked architecture.
@@ -63,6 +63,6 @@
 
 ## 4. External Integration & Hosting Constraints
 
-- **Meta Media Fetch Constraint (`PRD-DEFINED`):** Meta's Instagram Content Publishing API requires pulling images/videos from a **publicly reachable HTTPS URL**. Local-only filesystem paths will fail direct publishing in development unless fronted by a temporary tunnel or private object storage with signed URLs (`OD13`).
+- **Meta Media Fetch Constraint (`PRD-DEFINED`):** Meta's Instagram Content Publishing API requires pulling images/videos from a **publicly reachable HTTPS URL**. In production (`STORAGE_DRIVER=cloudinary`), backend-only signed Cloudinary delivery URLs (`OD13`) can satisfy Meta container ingestion while browser access stays strictly behind Express proxies.
 - **Remotion Execution & Licensing (`PENDING` — `OD09`):** Remotion runs in a Node.js/Chromium headless environment (CPU/RAM intensive). Both commercial license eligibility (based on team/company model) and worker memory limits must be validated early.
 - **Commercial AI Licensing (`PRD-DEFINED` — Section 10.1):** Consumer free plans != commercial API rights. Specifically, ElevenLabs free tier is flagged as non-commercial/attribution-required and must **not** be used as default commercial TTS (`OD07`).

@@ -27,7 +27,7 @@
 ## 3. Media Access & Privacy Controls (`PRD-DEFINED` — Section 14)
 
 - **No Guessable Public URLs:** Private user uploads, scene images, voiceovers, and rendered videos must not be exposed at unauthenticated or guessable public paths.
-- **Signed / Access-Controlled URLs:** Serve private assets via authenticated proxy or short-lived signed URLs (`OD13`).
+- **Authenticated Proxy Only (Zero Exposed Storage URLs):** Serve private Cloudinary (`type: "authenticated"`) and local assets strictly through session- and ownership-checked Express `/media/:assetId/stream` and `/download` proxies; never return Cloudinary URLs to the browser or persist signed URLs in PostgreSQL (`OD13`).
 - **Minimal Exposure for Meta Publishing:** When Meta's publishing API needs to fetch an image or Reel, expose **only** the specific approved media file and **only** for the bounded time window required for Meta container ingestion.
 - **Account & Media Deletion (`A05`, `OD20`):** Support user-initiated account deletion and cleanup of associated projects, media files, and OAuth tokens according to documented deletion/retention windows (`OD20` pending final policy).
 - **Meta Data Deletion Obligations (`A05`, `OD20`, Sec 14):** Verify and implement Meta's required user data deletion callback / compliance workflow before enabling production publishing.

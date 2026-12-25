@@ -65,7 +65,7 @@ Several capabilities are `PRD-DEFINED` in Sections 4.1, 7, 9, 12, and 15.2 but l
 
 ### GAP-10: Local Filesystem Storage vs. Meta Direct Publishing (`PRD-DEFINED` constraint, `PENDING` resolution)
 - **PRD-DEFINED (Section 8 & 14):** Local filesystem is suggested for development, while Meta Instagram Publishing APIs require a **fetchable HTTPS URL** (Section 6.4 & 14).
-- **Conflict:** Direct Instagram publishing (`I04`, `I05`) cannot be tested end-to-end against local-only disk storage without either private object storage (`OD13`) + signed URLs or an explicit dev tunnel.
+- **Resolution (`Phase 3A`):** Replaced Cloudflare R2/S3 proposals with **Cloudinary (`type: "authenticated"`)** (`STORAGE_DRIVER=cloudinary` mandatory in production, `local` dev-only) using server-side proxy streaming for users (`A06`) and backend-signed delivery when Phase 10 Meta publishing requires an HTTPS asset fetch.
 
 ### GAP-11: Roadmap Phase Count Mismatch (`PRD-DEFINED` vs. Planning Framework)
 - **PRD-DEFINED (Section 18):** Defines a **7-phase** roadmap (1. Foundation, 2. AI content engine, 3. Media generation, 4. Video rendering, 5. Social Studio, 6. Instagram, 7. Release hardening).

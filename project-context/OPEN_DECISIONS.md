@@ -21,7 +21,7 @@
 | **`OD10`** | **Python worker timing** | **RESOLVED (`APPROVED`):** **Node.js worker primary**; Python **FastAPI** only selectively where needed (e.g., local TTS). | Locked |
 | **`OD11`** | **ORM** | **RESOLVED (`APPROVED`):** **Raw SQL** (`pg` parameterized queries + SQL migrations; no Prisma/Drizzle). | Locked |
 | **`OD12`** | **Redis / queue hosting** | Local Redis/BullMQ for dev; hosted Redis deferred until deployment (`OD19`). | SADD / Hosting |
-| **`OD13`** | **Object storage** | Local FS for standalone MVP; private object storage with signed HTTPS URLs required before Phase 10 Meta publish. | Deferred to Phase 10 / Hosting |
+| **`OD13`** | **Object storage** | **RESOLVED (`APPROVED`):** **Cloudinary (`type: "authenticated"`)** with originals only, Express backend proxy streaming (`Range` supported), zero URLs leaked to browsers, and `local` allowed only in non-production dev. | Locked (`Phase 3A`) |
 | **`OD14`** | **Meta authorization path** | **DEFERRED TO FINAL PHASE:** Stakeholder will create Meta Business Account after core app is built. | Phase 10 |
 | **`OD15`** | **Direct publishing scope** | **RESOLVED (`APPROVED`):** Build entire core standalone app first (**download + copy-caption export**); Meta publishing in Phase 10. | Locked |
 | **`OD16`** | **Scheduled publishing** | **DEFERRED TO FINAL/LATER PHASE:** Scheduling & automations aside until core app is complete. | Phase 10 / `P1` |

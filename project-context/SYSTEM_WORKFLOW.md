@@ -61,7 +61,7 @@ CREATE / OPEN PROJECT (D02)
      Download Media +                  1. Connect Meta OAuth (I01–I03, I13)
      Copy Caption (S10, V19)           2. Compose & Edit Caption/Hashtags (I07)
                                        3. [MANDATORY HUMAN GATE: Explicit Approval (I08)]
-                                       4. Generate Fetchable Signed URL (Storage)
+                                       4. Generate Backend-Signed Cloudinary Delivery URL (Server Only)
                                        5. Create Container -> Poll -> Publish (I04–I05)
                                        6. Record Platform ID / Permalink / Log (I10–I11)
 ```
@@ -81,7 +81,7 @@ CREATE / OPEN PROJECT (D02)
 | Scene Visuals (`P5`) | M8 Job Worker | M6 (Image / opt. Video), Storage, M9 | **Async** | `JobStage(P5)`, `Scene`, `MediaAsset`, `UsageRecord` | Image API (`OD05`), Video API (`OD06`) | No | Keep successful scenes; retry failed scene/stage only (`Section 13`). |
 | Voiceover (`P6`) & Subtitles (`P7`) | M8 Job Worker | M6 (TTS, STT), M7 (Probe), Storage, M9 | **Async** | `JobStage(P6,P7)`, `MediaAsset`, `Scene.duration`, `UsageRecord` | TTS API (`OD07`), STT API (`OD08`) | No | Keep visuals from `P5`; retry `P6`/`P7` only. |
 | Audio Prep (`P8`), Render (`P9`), QC (`P10`) | M8 Job Worker | M7 (Remotion + FFmpeg), Storage | **Async** | `JobStage(P8–P10)`, `RenderedVideo`, `Notification` | None (compute local/worker) | No | Keep all generated visuals/audio; retry render only. |
-| Preview / Download (`P11`) | M2 / M3 / M4 | M1 (`A06`), Storage | **Sync** | Read `RenderedVideo` / `MediaAsset` | Signed URL generation (if remote) | User inspection | Refuse serving unvalidated/failed renders or unowned assets. |
+| Preview / Download (`P11`) | M2 / M3 / M4 | M1 (`A06`), Storage | **Sync** | Read `RenderedVideo` / `MediaAsset` | Server-side Cloudinary `authenticated` proxy stream (`Range` 206 supported) | User inspection | Refuse serving unvalidated/failed renders or unowned assets. |
 | Instagram OAuth (`I01`–`I03`) | M5 Instagram | M1 (`A06`), Security/Encryption | **Sync** (redirect + callback) | `SocialAccount`, `OAuthCredential` (encrypted) | Meta OAuth Endpoints (`OD14`) | Meta Consent | Abort cleanly on CSRF/denial/ineligible account; show guidance. |
 | Instagram Publish (`I04`–`I05`, `I08`) | M5 Instagram | M1 (`A06`), M2 (Assets), Storage, M8 | **Sync approval → Async/Queued publish** | `SocialPost`, `PublishingLog`, `Notification` | Meta Graph/IG Publishing APIs (`OD14`–`OD15`) | **Mandatory (`I08`)** | Mark `outcome-uncertain` if response lost; reconcile before retry; fallback to manual download. |
 | Account Deletion (`A05`) | M1 Auth | M2 (Projects/Media), M5 (Revoke), Storage | **Sync request → Async cleanup** | Purge/retain per `OD20` | Meta revocation/deletion callback (`OD20`) | Confirmation | Log cleanup failure for admin/retry; revoke tokens immediately. |

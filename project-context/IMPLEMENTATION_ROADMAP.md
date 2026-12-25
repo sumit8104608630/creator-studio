@@ -120,7 +120,7 @@
 ## Phase 10: Meta / Instagram Integration & Automations *(Final Phase)*
 - **Objective:** Implement official Meta OAuth connection, encrypted credential lifecycle, explicit publish approval, direct Image/Reel publishing (`M5`), and optional scheduling/automations (`I09`) **after** the core application is built and the user creates a Meta Business Account.
 - **Features:** `I01`, `I02`, `I03`, `I04`, `I05`, `I07`, `I08`, `I10`, `I11`, `I13` *(plus `I06`, `I09`, `I12` when prioritized)*.
-- **Dependencies:** Phase 9 complete, user's Meta Business Account + Meta Developer App (`OD14`), Private Object Storage with fetchable HTTPS signed URLs (`OD13`), Meta Data Deletion callback (`OD20`).
+- **Dependencies:** Phase 9 complete, user's Meta Business Account + Meta Developer App (`OD14`), Cloudinary authenticated storage (`OD13`, backend-signed delivery), Meta Data Deletion callback (`OD20`).
 - **Backend Requirements:** Meta OAuth flow + CSRF `state`, encrypted `OAuthCredential`, token expiry/revocation handling (`I13`), Meta container creation & status polling worker, `OUTCOME_UNCERTAIN` guard, `PublishingLog` audit trail, scheduled job worker (`I09`).
 - **Frontend Requirements:** Instagram Connection screen (`I01`–`I03`, `I13`), Publish Review & History screen (`I07`–`I08`, `I10`–`I11` + manual fallback panel).
 - **Database Requirements:** `SocialAccount`, `OAuthCredential`, `PublishingLog`, `ScheduledPost` (when scheduling enabled).

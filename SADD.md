@@ -86,7 +86,7 @@ flowchart TB
     Worker --> Eleven
     Worker -->|"Job complete / failed email"| EmailSvc
     Api -.->|"Phase 10 Only"| Meta
-    Worker -.->|"Phase 10 Only (Signed HTTPS URL)"| Meta
+    Worker -.->|"Phase 10 Only (Backend-Signed Cloudinary URL)"| Meta
 ```
 
 ---
@@ -107,7 +107,7 @@ flowchart TB
 | **Voiceover AI** | **ElevenLabs REST API** | `CONFIRMED` | Free-trial dev TTS with multiple English voices and per-scene MP3 caching (`AD-04`). |
 | **Media Engine** | **Remotion + FFmpeg / ffprobe** | `CONFIRMED` | Still-image pan/zoom animation (`V11`), MP4 encoding (`V17`), audio probing/QC (`Q01`–`Q03`), & `S02` overlay (`AD-09`). |
 | **Auth Verification & Alerts** | **Email OTP & Notification Microservice** | `CONFIRMED` | Generates/stores/verifies OTPs for registration & forgot-password; sends job emails. |
-| **Media Storage** | **Local Filesystem** (Phases 1–9) → **Private Object Storage** (Phase 10) | `CONFIRMED` | Local `./storage/` for standalone MVP; private signed HTTPS URLs added before Meta publishing. |
+| **Media Storage** | **Local Filesystem** (`dev`) + **Cloudinary (`authenticated`)** (`Phase 3A+` / `prod`) | `CONFIRMED` | Local `./storage/` (`STORAGE_DRIVER=local`) for isolated dev; Cloudinary `type: "authenticated"` originals (`STORAGE_DRIVER=cloudinary`, mandatory in production) streamed through authenticated Express `/media/:assetId/stream` & `/download` proxies with zero Cloudinary URLs exposed to browsers. |
 
 ---
 
@@ -384,7 +384,7 @@ sequenceDiagram
 | **Google Gemini API (Pro)** | `P2` prompt plan, `P3` script, `P4` storyboard, `S05` caption, `P5`/`S02` images | Wrapped in `GeminiTextAdapter` & `GeminiImageAdapter` (`@google/genai`); model IDs from `.env` (`AD-11`). | Log tokens/images in `usage_records`; bounded retries on `429`/`5xx`; never leak API key. |
 | **ElevenLabs REST API** | `P6` per-scene English voiceover (`OD07`, `AD-04`) | Wrapped in `ElevenLabsTTSAdapter`; outputs MP3 saved immediately to disk + DB. | Cache every completed scene MP3 in `job_stages` + `media_assets` so render retries **never** re-bill trial characters. |
 | **Email OTP & Notification Microservice** | Registration OTP, Forgot/Reset Password OTP, Job complete/fail alerts | Wrapped in `EmailServiceClient` (`https://otp-microservise.vercel.app`): `GET /api/health`, `POST /api/send-otp` `{ email }`, `POST /api/verify-otp` `{ email, otp }`, `POST /api/send-email` `{ to, subject, html?, text? }` (+ dev-only `EMAIL_MOCK_MODE`). | Timeout & retry guard; auth failures return safe error; job email failures logged without failing completed video renders. |
-| **Meta Instagram Platform *(Phase 10)*** | OAuth (`I01`–`I03`), Container/Publish (`I04`–`I05`), Token lifecycle (`I13`) | Isolated behind `InstagramPublishingAdapter`; requires `OD13` signed HTTPS URLs + Meta Business Account. | `OUTCOME_UNCERTAIN` state (`Q08`) on timeout; manual download fallback always functional. |
+| **Meta Instagram Platform *(Phase 10)*** | OAuth (`I01`–`I03`), Container/Publish (`I04`–`I05`), Token lifecycle (`I13`) | Isolated behind `InstagramPublishingAdapter`; uses `OD13` Cloudinary backend-signed HTTPS delivery + Meta Business Account. | `OUTCOME_UNCERTAIN` state (`Q08`) on timeout; manual download fallback always functional. |
 
 ---
 
@@ -420,7 +420,7 @@ sequenceDiagram
 
 ### 15.2 Future Hosted Production Architecture (`Phase 10` / `OD13` / `OD19`)
 - **Web + API:** Deployed independently (e.g., Vercel for `web`, Render/VPS/container for `api` & `worker` with sufficient RAM/CPU for headless Chromium + FFmpeg).
-- **Storage Migration:** Swap `LocalStorageProvider` for `S3/R2/GCS StorageProvider` implementing short-lived signed HTTPS URLs so Meta's servers can fetch images and Reels during Phase 10 publishing.
+- **Storage Provider (`CloudinaryStorageProvider`):** Uses the official `cloudinary` Node SDK in `apps/api` and `apps/worker` (`STORAGE_DRIVER=local|cloudinary`, rejecting `local` when `NODE_ENV=production`) with server-side signed `type: "authenticated"` uploads, zero transforms (originals only; Remotion + FFmpeg render), Express proxy streaming/Range seeking, and `storage_cleanup_outbox` `invalidate: true` deletion.
 
 ---
 

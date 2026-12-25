@@ -69,12 +69,12 @@
 - **Error Handling:** Block storyboard modification while scene render is actively locked, or mark scene dirty cleanly.
 
 ### Group 7: Media & Library APIs (`D03`, `V12`, `V14`, `V16`) — `P0`
-- **Purpose:** List/browse user Media Library (`D03`), upload reference/user media (within consent/size limits), list licensed music tracks (`V14`), issue controlled/signed preview & download URLs.
-- **Expected Request:** Filter params (project, asset type; search/filter may be P1), file upload payload, asset ID for signed URL/download.
-- **Expected Response:** Paginated `MediaAsset` / `RenderedVideo` metadata, short-lived signed/authenticated URLs.
-- **Auth Requirement:** Authenticated + `A06` (never expose unauthenticated guessable URLs — Section 14).
-- **DB Interaction:** Read/create/delete `MediaAsset`, `RenderedVideo`; update storage quota (`Section 12`).
-- **External Integration:** Local filesystem stream (dev) or Private Object Storage signed URL generator (`OD13`).
+- **Purpose:** List/browse user Media Library (`D03`), upload reference/user media (magic-byte + per-type size limits + user storage quota), list licensed music tracks (`V14`), proxy authenticated preview/Range-seek streams and downloads (`/api/v1/media/:assetId/stream` & `/download`).
+- **Expected Request:** Filter params (project, asset type; search/filter may be P1), multipart file upload stream, asset ID (plus optional HTTP `Range` header) for backend-proxied stream/download.
+- **Expected Response:** Paginated `MediaAsset` / `RenderedVideo` metadata using internal proxy routes (`/api/v1/media/:id/stream`, `/download`), never exposing raw Cloudinary URLs to the browser.
+- **Auth Requirement:** Authenticated + `A06` (never expose Cloudinary URLs or unauthenticated guessable URLs — Section 14).
+- **DB Interaction:** Read/create/delete `MediaAsset`, `RenderedVideo`; track user stored bytes against `MAX_USER_STORAGE_MB` (`Section 12`).
+- **External Integration:** Local filesystem stream (`dev`) or **Cloudinary** `type: "authenticated"` backend proxy (`OD13`).
 - **Error Handling:** Reject unsupported MIME types/sizes, storage quota exceeded, or unowned asset access (`403`/`404`).
 
 ### Group 8: Video Rendering APIs (`V17`–`V19`, `P9`–`P11`) — `P0`

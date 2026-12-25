@@ -62,7 +62,7 @@ Level 5: Instagram Integration (M5)
 | **`V14`** | Background Music | `V12`, Licensed audio catalog | `V17` | Cleared royalty-free music library |
 | **`V16`** | Subtitles | `V12`, STT/Alignment Adapter | `V17`, `P10` Quality Gates | `OD08` STT/alignment selection |
 | **`V17`** | Video Composition | `V09`, `V11`, `V12`, `V14`, `V16`, Remotion/FFmpeg | `P10` QC, `V18`–`V19` | `OD09` Remotion license, `OD10` worker |
-| **`V18`–`V19`** | Preview & Download | `V17`, `P10` Quality Gates, Storage | `I05` (Reel publish), Manual fallback | Storage signed URLs (`OD13`) |
+| **`V18`–`V19`** | Preview & Download | `V17`, `P10` Quality Gates, Storage | `I05` (Reel publish), Manual fallback | Cloudinary authenticated proxy streams (`OD13`) |
 | **`V22`** | Stage Persistence | `GenerationJob`, `JobStage`, Queue | `V20`, `V21`, Section 13 Recovery | `OD12` Redis/BullMQ hosting |
 | **`S02`** | Single Image Post | `S01`, Image Adapter, `S05` Caption | `S08`–`S10`, `I04` | `OD05` Image provider |
 | **`S04`** | Reel Creation | `S01`, `V01`–`V19` (9:16 preset) | `S08`–`S10`, `I05` | `OD02` Duration presets |
