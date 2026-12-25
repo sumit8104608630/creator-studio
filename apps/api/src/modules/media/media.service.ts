@@ -182,25 +182,16 @@ export async function createUploadedMediaAsset(
   }
 }
 
-export type MediaAssetAccess =
-  | {
-      mode: 'local';
-      absolutePath: string;
-      mimeType: string;
-      originalFilename: string;
-    }
-  | {
-      mode: 'signed_url';
-      signedUrl: string;
-      expiresInSec: number;
-      mimeType: string;
-      originalFilename: string;
-    };
+export type MediaAssetAccess = {
+  mode: 'local';
+  absolutePath: string;
+  mimeType: string;
+  originalFilename: string;
+};
 
 export async function getOwnedMediaAssetAccess(
   userId: string,
   assetId: string,
-  disposition: 'inline' | 'attachment',
 ): Promise<MediaAssetAccess> {
   const result = await query<{
     storage_path: string;
@@ -223,32 +214,6 @@ export async function getOwnedMediaAssetAccess(
 
   const originalFilename = asset.original_filename || `${assetId}`;
   const provider = getStorageProvider();
-
-  if (provider.driver === 'r2') {
-    const exists = await provider.readObjectExists(asset.storage_path);
-    if (!exists) {
-      throw new AppError(404, 'MEDIA_FILE_MISSING', 'Media asset object is missing in R2 bucket');
-    }
-
-    const signed = await provider.getSignedReadUrl({
-      key: asset.storage_path,
-      contentType: asset.mime_type,
-      disposition,
-      filename: originalFilename,
-    });
-    if (!signed) {
-      throw new Error('R2StorageProvider returned null signed URL');
-    }
-
-    return {
-      mode: 'signed_url',
-      signedUrl: signed.url,
-      expiresInSec: signed.expiresInSec,
-      mimeType: asset.mime_type,
-      originalFilename,
-    };
-  }
-
   const absolutePath = resolveSafeStoragePath(asset.storage_path);
   const exists = await provider.readObjectExists(asset.storage_path);
   if (!exists) {

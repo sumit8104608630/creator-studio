@@ -6,7 +6,7 @@ const {
   getBudgetDateKey,
   getNextAsiaKolkataMidnightIso,
 } = await import('../../packages/shared/dist/index.js');
-const { R2StorageProvider, validateRelativeStorageKey } = await import(
+const { validateRelativeStorageKey } = await import(
   '../../apps/api/dist/lib/storageProvider.js'
 );
 const { env } = await import('../../apps/api/dist/config/env.js');
@@ -49,6 +49,11 @@ const prodBase = {
   DATABASE_URL: 'postgresql://u:p@db.example.com:5432/creatiq',
   SESSION_SECRET: 'production-super-strong-secret-key-98765',
   EMAIL_MOCK_MODE: 'false',
+  STORAGE_DRIVER: 'cloudinary',
+  CLOUDINARY_CLOUD_NAME: 'cloud',
+  CLOUDINARY_API_KEY: 'key',
+  CLOUDINARY_API_SECRET: 'secret',
+  CLOUDINARY_FOLDER: 'creatiq',
 };
 assert.throws(() => parseApiEnv({ ...prodBase, EMAIL_SERVICE_URL: 'http://otp.example.com' }));
 assert.throws(() => parseApiEnv({ ...prodBase, EMAIL_SERVICE_URL: 'https://localhost:5001' }));
@@ -56,36 +61,26 @@ assert.throws(() => parseApiEnv({ ...prodBase, EMAIL_SERVICE_URL: 'https://127.0
 parseApiEnv({ ...prodBase, EMAIL_SERVICE_URL: 'https://otp-microservise.vercel.app' });
 console.log('[PASS] Production EMAIL_SERVICE_URL requires HTTPS and blocks localhost');
 
-// 3. R2 StorageProvider config + short-lived signed URLs + key traversal guard (offline signing check only)
+// 3. Production blocks STORAGE_DRIVER=local & requires Cloudinary credentials
+assert.throws(() =>
+  parseApiEnv({
+    ...prodBase,
+    EMAIL_SERVICE_URL: 'https://otp-microservise.vercel.app',
+    STORAGE_DRIVER: 'local',
+  }),
+);
 assert.throws(() =>
   parseApiEnv({
     DATABASE_URL: 'postgresql://u:p@db.example.com:5432/creatiq',
-    STORAGE_DRIVER: 'r2',
+    STORAGE_DRIVER: 'cloudinary',
   }),
 );
-const r2 = new R2StorageProvider({
-  accountId: 'acct123',
-  accessKeyId: 'akid',
-  secretAccessKey: 'skey',
-  bucketName: 'creatiq-private',
-  defaultSignedUrlTtlSec: 3600,
-});
-const signed = await r2.getSignedReadUrl({
-  key: 'users/u1/projects/p1/clip.mp4',
-  contentType: 'video/mp4',
-  disposition: 'attachment',
-  filename: 'clip.mp4',
-  ttlSec: 3600,
-});
-assert.equal(signed.expiresInSec, 900);
-assert.match(signed.url, /X-Amz-Expires=900/);
-assert.match(signed.url, /response-content-disposition=attachment/);
 assert.throws(() => validateRelativeStorageKey('../escape.mp4'));
-console.log('[PASS] R2StorageProvider enforces key validation and <=900s signed URLs (live bucket NOT VERIFIED)');
+console.log('[PASS] Env validation blocks STORAGE_DRIVER=local in production and requires Cloudinary vars');
 
 // 4. Asia/Kolkata midnight boundary & UTC+05:30 reset check
-const beforeIstMidnight = new Date('2026-12-24T18:29:59.000Z'); // 2026-12-24 23:59:59 IST
-const atIstMidnight = new Date('2026-12-24T18:30:00.000Z'); // 2026-12-25 00:00:00 IST
+const beforeIstMidnight = new Date('2026-12-24T18:29:59.000Z');
+const atIstMidnight = new Date('2026-12-24T18:30:00.000Z');
 assert.equal(getBudgetDateKey(beforeIstMidnight, 'Asia/Kolkata'), '2026-12-24');
 assert.equal(getBudgetDateKey(atIstMidnight, 'Asia/Kolkata'), '2026-12-25');
 assert.equal(getNextAsiaKolkataMidnightIso(beforeIstMidnight), '2026-12-24T18:30:00.000Z');

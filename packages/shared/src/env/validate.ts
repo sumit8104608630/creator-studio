@@ -23,13 +23,15 @@ const baseBackendSchema = z.object({
   EMAIL_SERVICE_API_KEY: z.string().optional().default(''),
   EMAIL_SERVICE_TIMEOUT_MS: z.coerce.number().int().min(1000).max(30000).default(8000),
   STORAGE_ROOT: z.string().min(1).default('./storage'),
-  STORAGE_DRIVER: z.enum(['local', 'r2']).default('local'),
-  R2_ACCOUNT_ID: z.string().optional().default(''),
-  R2_ACCESS_KEY_ID: z.string().optional().default(''),
-  R2_SECRET_ACCESS_KEY: z.string().optional().default(''),
-  R2_BUCKET_NAME: z.string().optional().default(''),
-  R2_ENDPOINT: z.string().optional().default(''),
-  R2_SIGNED_URL_TTL_SEC: z.coerce.number().int().min(30).max(900).default(300),
+  STORAGE_DRIVER: z.enum(['local', 'cloudinary']).default('local'),
+  CLOUDINARY_CLOUD_NAME: z.string().optional().default(''),
+  CLOUDINARY_API_KEY: z.string().optional().default(''),
+  CLOUDINARY_API_SECRET: z.string().optional().default(''),
+  CLOUDINARY_FOLDER: z.string().optional().default(''),
+  MAX_IMAGE_UPLOAD_MB: z.coerce.number().int().min(1).max(50).default(10),
+  MAX_VIDEO_AUDIO_UPLOAD_MB: z.coerce.number().int().min(1).max(500).default(100),
+  MAX_USER_STORAGE_MB: z.coerce.number().int().min(10).max(50000).default(500),
+  CLOUDINARY_CREDIT_WARN_PCT: z.coerce.number().int().min(1).max(100).default(80),
   ARGON2_MEMORY_KIB: z.coerce.number().int().min(19456).default(19456),
   ARGON2_PASSES: z.coerce.number().int().min(2).default(2),
   ARGON2_PARALLELISM: z.coerce.number().int().min(1).default(1),
@@ -59,33 +61,41 @@ function enforceProductionSafety(
   data: z.infer<typeof baseBackendSchema>,
   ctx: z.RefinementCtx,
 ) {
-  if (data.STORAGE_DRIVER === 'r2') {
-    if (!data.R2_ACCESS_KEY_ID) {
+  if (data.NODE_ENV === 'production' && data.STORAGE_DRIVER === 'local') {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['STORAGE_DRIVER'],
+      message: 'STORAGE_DRIVER=local cannot be used when NODE_ENV=production',
+    });
+  }
+
+  if (data.STORAGE_DRIVER === 'cloudinary') {
+    if (!data.CLOUDINARY_CLOUD_NAME.trim()) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        path: ['R2_ACCESS_KEY_ID'],
-        message: 'R2_ACCESS_KEY_ID is required when STORAGE_DRIVER=r2',
+        path: ['CLOUDINARY_CLOUD_NAME'],
+        message: 'CLOUDINARY_CLOUD_NAME is required when STORAGE_DRIVER=cloudinary',
       });
     }
-    if (!data.R2_SECRET_ACCESS_KEY) {
+    if (!data.CLOUDINARY_API_KEY.trim()) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        path: ['R2_SECRET_ACCESS_KEY'],
-        message: 'R2_SECRET_ACCESS_KEY is required when STORAGE_DRIVER=r2',
+        path: ['CLOUDINARY_API_KEY'],
+        message: 'CLOUDINARY_API_KEY is required when STORAGE_DRIVER=cloudinary',
       });
     }
-    if (!data.R2_BUCKET_NAME) {
+    if (!data.CLOUDINARY_API_SECRET.trim()) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        path: ['R2_BUCKET_NAME'],
-        message: 'R2_BUCKET_NAME is required when STORAGE_DRIVER=r2',
+        path: ['CLOUDINARY_API_SECRET'],
+        message: 'CLOUDINARY_API_SECRET is required when STORAGE_DRIVER=cloudinary',
       });
     }
-    if (!data.R2_ACCOUNT_ID && !data.R2_ENDPOINT) {
+    if (!data.CLOUDINARY_FOLDER.trim()) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        path: ['R2_ACCOUNT_ID'],
-        message: 'R2_ACCOUNT_ID or R2_ENDPOINT is required when STORAGE_DRIVER=r2',
+        path: ['CLOUDINARY_FOLDER'],
+        message: 'CLOUDINARY_FOLDER is required when STORAGE_DRIVER=cloudinary',
       });
     }
   }

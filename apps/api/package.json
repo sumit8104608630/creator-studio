@@ -12,11 +12,10 @@
     "migrate:status": "tsx src/db/migrate.ts status"
   },
   "dependencies": {
-    "@aws-sdk/client-s3": "^3.1197.0",
-    "@aws-sdk/s3-request-presigner": "^3.1197.0",
     "@creatiq/shared": "0.1.0",
     "@types/multer": "^2.3.0",
     "bullmq": "^5.45.1",
+    "cloudinary": "^2.12.1",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
