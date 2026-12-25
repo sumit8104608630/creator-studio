@@ -1,11 +1,11 @@
 import crypto from 'node:crypto';
 import type { Redis } from 'ioredis';
 import { Worker } from 'bullmq';
-import { SYSTEM_QUEUES } from '@creatiq/shared';
+import { SYSTEM_QUEUES, type CloudinaryResourceType } from '@creatiq/shared';
 import { env } from '../config/env.js';
 import { query } from '../db/pool.js';
 import { logger } from '../lib/logger.js';
-import { removeLocalTarget } from '../lib/storage.js';
+import { removeCleanupTarget } from '../lib/storage.js';
 
 export interface CleanupOutboxRecord {
   id: string;
@@ -14,6 +14,10 @@ export interface CleanupOutboxRecord {
   target_project_id: string | null;
   target_asset_id: string | null;
   relative_path: string;
+  storage_driver?: 'local' | 'cloudinary' | null;
+  cloudinary_public_id?: string | null;
+  resource_type?: CloudinaryResourceType | null;
+  delivery_type?: string | null;
   attempts: number;
   max_attempts: number;
 }
@@ -23,7 +27,7 @@ export interface CleanupSweepOptions {
   batchSize?: number;
   leaseSeconds?: number;
   retryDelayOverrideSec?: number;
-  removeTargetFn?: (relativePath: string) => Promise<void>;
+  removeTargetFn?: (relativePath: string, record?: CleanupOutboxRecord) => Promise<void>;
 }
 
 export interface CleanupSweepResult {
@@ -34,6 +38,25 @@ export interface CleanupSweepResult {
 }
 
 const DEFAULT_WORKER_ID = `worker-${process.pid}-${crypto.randomBytes(4).toString('hex')}`;
+
+let cachedOutboxCloudinaryCols: boolean | null = null;
+
+async function hasOutboxCloudinaryColumns(): Promise<boolean> {
+  if (cachedOutboxCloudinaryCols !== null) {
+    return cachedOutboxCloudinaryCols;
+  }
+  const res = await query<{ cnt: string }>(
+    `
+    SELECT COUNT(*)::text AS cnt
+    FROM information_schema.columns
+    WHERE table_schema = 'public'
+      AND table_name = 'storage_cleanup_outbox'
+      AND column_name IN ('storage_driver', 'cloudinary_public_id', 'resource_type', 'delivery_type')
+    `,
+  );
+  cachedOutboxCloudinaryCols = Number.parseInt(res.rows[0]?.cnt ?? '0', 10) === 4;
+  return cachedOutboxCloudinaryCols;
+}
 
 /**
  * Transitions expired 'processing' leases that already consumed their final attempt
@@ -65,6 +88,11 @@ export async function claimCleanupBatch(
   batchSize: number,
   leaseSeconds: number,
 ): Promise<CleanupOutboxRecord[]> {
+  const hasExtraCols = await hasOutboxCloudinaryColumns();
+  const extraReturning = hasExtraCols
+    ? ', o.storage_driver, o.cloudinary_public_id, o.resource_type, o.delivery_type'
+    : '';
+
   const result = await query<CleanupOutboxRecord>(
     `
     WITH claimable AS (
@@ -87,7 +115,7 @@ export async function claimCleanupBatch(
     FROM claimable
     WHERE o.id = claimable.id
     RETURNING o.id, o.cleanup_scope, o.target_user_id, o.target_project_id,
-              o.target_asset_id, o.relative_path, o.attempts, o.max_attempts
+              o.target_asset_id, o.relative_path, o.attempts, o.max_attempts${extraReturning}
     `,
     [workerId, batchSize, leaseSeconds],
   );
@@ -100,7 +128,6 @@ export async function processCleanupSweep(
   const workerId = options.workerId ?? DEFAULT_WORKER_ID;
   const batchSize = options.batchSize ?? 25;
   const leaseSeconds = options.leaseSeconds ?? 60;
-  const removeTargetFn = options.removeTargetFn ?? removeLocalTarget;
 
   const reapedFinalAttemptCount = await reapExpiredFinalAttemptLeases();
   if (reapedFinalAttemptCount > 0) {
@@ -115,7 +142,19 @@ export async function processCleanupSweep(
 
   for (const record of claimed) {
     try {
-      await removeTargetFn(record.relative_path);
+      if (options.removeTargetFn) {
+        await options.removeTargetFn(record.relative_path, record);
+      } else {
+        await removeCleanupTarget({
+          cleanupScope: record.cleanup_scope,
+          relativePath: record.relative_path,
+          storageDriver: record.storage_driver ?? env.STORAGE_DRIVER,
+          cloudinaryPublicId: record.cloudinary_public_id ?? null,
+          resourceType: record.resource_type ?? null,
+          deliveryType: record.delivery_type ?? null,
+        });
+      }
+
       await query(
         `
         UPDATE storage_cleanup_outbox

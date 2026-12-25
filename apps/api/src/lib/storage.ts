@@ -1,15 +1,21 @@
+import fs from 'node:fs/promises';
 import {
+  getCloudinaryProvider,
   getStorageProvider,
   getStorageRoot,
   resolveSafeStoragePath,
   validateRelativeStorageKey,
+  type StoredObjectMetadata,
 } from './storageProvider.js';
+import type { CloudinaryResourceType } from '@creatiq/shared';
 
 export {
+  getCloudinaryProvider,
   getStorageProvider,
   getStorageRoot,
   resolveSafeStoragePath,
   validateRelativeStorageKey,
+  type StoredObjectMetadata,
 };
 
 const MIME_EXTENSION_MAP: Record<string, string> = {
@@ -46,6 +52,57 @@ export function buildAssetRelativePath(
   return `users/${userId}/library/${assetId}${ext}`;
 }
 
+export async function storeStreamedTempFile(params: {
+  filePath: string;
+  relativePath: string;
+  byteSize: number;
+  resourceType: CloudinaryResourceType;
+}): Promise<StoredObjectMetadata> {
+  const provider = getStorageProvider();
+  return provider.uploadFileStream({
+    filePath: params.filePath,
+    key: params.relativePath,
+    byteSize: params.byteSize,
+    resourceType: params.resourceType,
+  });
+}
+
+export async function removeTempUploadFile(filePath: string | undefined): Promise<void> {
+  if (!filePath) return;
+  await fs.rm(filePath, { force: true }).catch(() => undefined);
+}
+
+export async function removeStorageTarget(params: {
+  relativePath: string;
+  driver?: string | null;
+  publicId?: string | null;
+  resourceType?: CloudinaryResourceType | null;
+  deliveryType?: string | null;
+  isPrefix?: boolean;
+}): Promise<void> {
+  if (params.driver === 'cloudinary') {
+    await getCloudinaryProvider().deleteObjectOrPrefix(params.relativePath, {
+      publicId: params.publicId ?? null,
+      resourceType: params.resourceType ?? null,
+      deliveryType: params.deliveryType ?? null,
+      isPrefix: params.isPrefix,
+    });
+    return;
+  }
+
+  if (params.driver === 'local') {
+    await fs.rm(resolveSafeStoragePath(params.relativePath), { recursive: true, force: true });
+    return;
+  }
+
+  await getStorageProvider().deleteObjectOrPrefix(params.relativePath, {
+    publicId: params.publicId ?? null,
+    resourceType: params.resourceType ?? null,
+    deliveryType: params.deliveryType ?? null,
+    isPrefix: params.isPrefix,
+  });
+}
+
 export async function writeBufferToSafeStorage(
   relativePath: string,
   buffer: Buffer,
@@ -63,5 +120,5 @@ export async function writeBufferToSafeStorage(
 }
 
 export async function removeLocalTarget(relativePath: string): Promise<void> {
-  await getStorageProvider().deleteObjectOrPrefix(relativePath);
+  await removeStorageTarget({ relativePath });
 }

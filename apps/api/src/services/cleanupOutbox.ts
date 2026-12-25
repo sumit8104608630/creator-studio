@@ -1,7 +1,10 @@
 import type { PoolClient } from 'pg';
+import type { CloudinaryResourceType } from '@creatiq/shared';
+import { env } from '../config/env.js';
 import { query } from '../db/pool.js';
+import { hasCloudinarySchemaColumns } from '../db/schemaCapabilities.js';
 import { logger } from '../lib/logger.js';
-import { removeLocalTarget } from '../lib/storage.js';
+import { removeStorageTarget } from '../lib/storage.js';
 import { enqueueCleanupJobs, type StorageCleanupJobPayload } from '../queue/redis.js';
 
 export interface OutboxEnqueueInput {
@@ -10,14 +13,80 @@ export interface OutboxEnqueueInput {
   targetProjectId: string | null;
   targetAssetId: string | null;
   relativePath: string;
+  storageDriver?: 'local' | 'cloudinary' | null;
+  cloudinaryPublicId?: string | null;
+  resourceType?: CloudinaryResourceType | null;
+  deliveryType?: 'authenticated' | null;
+}
+
+export interface InsertedOutboxEntry {
+  id: string;
+  cleanupScope: 'account' | 'project' | 'asset';
+  relativePath: string;
+  storageDriver: 'local' | 'cloudinary' | null;
+  cloudinaryPublicId: string | null;
+  resourceType: CloudinaryResourceType | null;
+  deliveryType: 'authenticated' | null;
 }
 
 export async function insertOutboxCleanupEntries(
   client: PoolClient,
   entries: OutboxEnqueueInput[],
-): Promise<Array<{ id: string; relativePath: string }>> {
-  const inserted: Array<{ id: string; relativePath: string }> = [];
+): Promise<InsertedOutboxEntry[]> {
+  if (entries.length === 0) return [];
+  const hasCloudinaryCols = await hasCloudinarySchemaColumns();
+  const inserted: InsertedOutboxEntry[] = [];
+
   for (const entry of entries) {
+    const effectiveDriver = entry.storageDriver ?? env.STORAGE_DRIVER;
+    const effectiveDeliveryType =
+      entry.deliveryType ?? (effectiveDriver === 'cloudinary' ? 'authenticated' : null);
+
+    if (hasCloudinaryCols) {
+      const res = await client.query<{ id: string; relative_path: string }>(
+        `
+        INSERT INTO storage_cleanup_outbox (
+          cleanup_scope,
+          target_user_id,
+          target_project_id,
+          target_asset_id,
+          relative_path,
+          storage_driver,
+          cloudinary_public_id,
+          resource_type,
+          delivery_type,
+          status
+        )
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'pending')
+        RETURNING id, relative_path
+        `,
+        [
+          entry.cleanupScope,
+          entry.targetUserId,
+          entry.targetProjectId,
+          entry.targetAssetId,
+          entry.relativePath,
+          effectiveDriver,
+          entry.cloudinaryPublicId ?? null,
+          entry.resourceType ?? null,
+          effectiveDeliveryType,
+        ],
+      );
+      const row = res.rows[0];
+      if (row) {
+        inserted.push({
+          id: row.id,
+          cleanupScope: entry.cleanupScope,
+          relativePath: row.relative_path,
+          storageDriver: effectiveDriver,
+          cloudinaryPublicId: entry.cloudinaryPublicId ?? null,
+          resourceType: entry.resourceType ?? null,
+          deliveryType: effectiveDeliveryType,
+        });
+      }
+      continue;
+    }
+
     const res = await client.query<{ id: string; relative_path: string }>(
       `
       INSERT INTO storage_cleanup_outbox (
@@ -41,19 +110,27 @@ export async function insertOutboxCleanupEntries(
     );
     const row = res.rows[0];
     if (row) {
-      inserted.push({ id: row.id, relativePath: row.relative_path });
+      inserted.push({
+        id: row.id,
+        cleanupScope: entry.cleanupScope,
+        relativePath: row.relative_path,
+        storageDriver: effectiveDriver,
+        cloudinaryPublicId: entry.cloudinaryPublicId ?? null,
+        resourceType: entry.resourceType ?? null,
+        deliveryType: effectiveDeliveryType,
+      });
     }
   }
   return inserted;
 }
 
 /**
- * Attempts immediate lease-guarded local cleanup after DB commit.
- * Any failure transitions the outbox row to retryable 'failed' state with exponential backoff
+ * Attempts immediate lease-guarded cleanup after DB commit.
+ * Any failure transitions the outbox row to retryable 'failed' state with backoff
  * and notifies the durable BullMQ storage-cleanup worker.
  */
 export async function executeImmediateCleanupWithOutboxFallback(
-  entries: Array<{ id: string; relativePath: string }>,
+  entries: InsertedOutboxEntry[],
   trigger: StorageCleanupJobPayload['trigger'],
 ): Promise<void> {
   if (entries.length === 0) return;
@@ -81,7 +158,14 @@ export async function executeImmediateCleanupWithOutboxFallback(
     }
 
     try {
-      await removeLocalTarget(entry.relativePath);
+      await removeStorageTarget({
+        relativePath: entry.relativePath,
+        driver: entry.storageDriver,
+        publicId: entry.cloudinaryPublicId,
+        resourceType: entry.resourceType,
+        deliveryType: entry.deliveryType,
+        isPrefix: entry.cleanupScope === 'account' || entry.cleanupScope === 'project',
+      });
       await query(
         `
         UPDATE storage_cleanup_outbox

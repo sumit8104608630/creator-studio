@@ -1,4 +1,6 @@
+import { env } from '../../config/env.js';
 import { withTransaction } from '../../db/pool.js';
+import { hasCloudinarySchemaColumns } from '../../db/schemaCapabilities.js';
 import { verifyPassword } from '../../lib/password.js';
 import { buildUserRootRelativePath } from '../../lib/storage.js';
 import { AppError } from '../../middleware/errorHandler.js';
@@ -25,11 +27,24 @@ export async function deleteUserAccountSafely(
   }
 
   const userRootRelative = buildUserRootRelativePath(userId);
+  const hasCloudinaryCols = await hasCloudinarySchemaColumns();
 
   const outboxItems = await withTransaction(async (client) => {
-    const assetRows = await client.query<{ id: string; storage_path: string }>(
+    const selectCols = hasCloudinaryCols
+      ? 'id, project_id, storage_path, provider, public_id, resource_type, delivery_type'
+      : 'id, project_id, storage_path';
+
+    const assetRows = await client.query<{
+      id: string;
+      project_id: string | null;
+      storage_path: string;
+      provider?: string | null;
+      public_id?: string | null;
+      resource_type?: 'image' | 'video' | null;
+      delivery_type?: string | null;
+    }>(
       `
-      SELECT id, storage_path
+      SELECT ${selectCols}
       FROM media_assets
       WHERE user_id = $1
       FOR UPDATE
@@ -39,13 +54,20 @@ export async function deleteUserAccountSafely(
 
     const entries: OutboxEnqueueInput[] = [];
     for (const asset of assetRows.rows) {
-      if (!asset.storage_path.startsWith(`${userRootRelative}/`)) {
+      const storageDriver: 'local' | 'cloudinary' =
+        asset.provider === 'cloudinary' || Boolean(asset.public_id) ? 'cloudinary' : 'local';
+
+      if (storageDriver === 'cloudinary' || !asset.storage_path.startsWith(`${userRootRelative}/`)) {
         entries.push({
           cleanupScope: 'asset',
           targetUserId: userId,
-          targetProjectId: null,
+          targetProjectId: asset.project_id,
           targetAssetId: asset.id,
           relativePath: asset.storage_path,
+          storageDriver,
+          cloudinaryPublicId: asset.public_id ?? null,
+          resourceType: asset.resource_type ?? null,
+          deliveryType: asset.delivery_type === 'authenticated' ? 'authenticated' : null,
         });
       }
     }
@@ -56,6 +78,8 @@ export async function deleteUserAccountSafely(
       targetProjectId: null,
       targetAssetId: null,
       relativePath: userRootRelative,
+      storageDriver: env.STORAGE_DRIVER,
+      deliveryType: env.STORAGE_DRIVER === 'cloudinary' ? 'authenticated' : null,
     });
 
     const createdOutbox = await insertOutboxCleanupEntries(client, entries);

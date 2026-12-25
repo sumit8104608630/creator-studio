@@ -1,4 +1,8 @@
-import { Router } from 'express';
+import crypto from 'node:crypto';
+import fsSync from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { Router, type Response } from 'express';
 import multer from 'multer';
 import {
   mediaAssetQuerySchema,
@@ -9,6 +13,7 @@ import {
   type MediaAssetType,
 } from '@creatiq/shared';
 import { env } from '../../config/env.js';
+import { removeTempUploadFile } from '../../lib/storage.js';
 import { requireAuth } from '../../middleware/auth.js';
 import { requireCsrf, requireOrigin } from '../../middleware/csrf.js';
 import { AppError } from '../../middleware/errorHandler.js';
@@ -18,14 +23,24 @@ import {
   deleteOwnedMediaAsset,
   getOwnedMediaAssetAccess,
   listUserMediaAssets,
+  type MediaAssetAccess,
 } from './media.service.js';
 
 export const mediaRouter = Router();
 
+const TEMP_UPLOAD_DIR = path.join(os.tmpdir(), 'creatiq-uploads');
+fsSync.mkdirSync(TEMP_UPLOAD_DIR, { recursive: true });
+
+const maxPossibleUploadBytes =
+  Math.max(env.MAX_IMAGE_UPLOAD_MB, env.MAX_VIDEO_AUDIO_UPLOAD_MB) * 1024 * 1024;
+
 const uploadMiddleware = multer({
-  storage: multer.memoryStorage(),
+  storage: multer.diskStorage({
+    destination: (_req, _file, cb) => cb(null, TEMP_UPLOAD_DIR),
+    filename: (_req, _file, cb) => cb(null, `${crypto.randomUUID()}.upload.tmp`),
+  }),
   limits: {
-    fileSize: env.MAX_UPLOAD_MB * 1024 * 1024,
+    fileSize: maxPossibleUploadBytes,
     files: 1,
   },
 });
@@ -40,6 +55,46 @@ function parseUuidOrThrow(rawId: string | string[] | undefined): string {
 
 function sanitizeDownloadFilename(name: string): string {
   return name.replace(/["\\\r\n]/g, '_');
+}
+
+function sendMediaAccessResponse(
+  res: Response,
+  access: MediaAssetAccess,
+  dispositionHeader: string,
+): void {
+  res.setHeader('Content-Type', access.mimeType);
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Content-Disposition', dispositionHeader);
+  res.setHeader('Cache-Control', 'private, no-store');
+
+  if (access.mode === 'local') {
+    res.sendFile(access.absolutePath, { acceptRanges: true });
+    return;
+  }
+
+  res.status(access.status);
+  if (access.contentLength) {
+    res.setHeader('Content-Length', access.contentLength);
+  }
+  if (access.contentRange) {
+    res.setHeader('Content-Range', access.contentRange);
+  }
+  res.setHeader('Accept-Ranges', access.acceptRanges || 'bytes');
+
+  access.bodyStream.on('error', () => {
+    if (!res.headersSent) {
+      res.status(502).end();
+    } else {
+      res.destroy();
+    }
+  });
+  res.on('close', () => {
+    if (!access.bodyStream.destroyed) {
+      access.bodyStream.destroy();
+    }
+  });
+
+  access.bodyStream.pipe(res);
 }
 
 mediaRouter.use(requireAuth);
@@ -68,8 +123,8 @@ mediaRouter.post(
   requireCsrf,
   uploadMiddleware.single('file'),
   async (req, res, next) => {
+    const file = req.file;
     try {
-      const file = req.file;
       if (!file) {
         throw new AppError(400, 'FILE_REQUIRED', 'Multipart form field "file" is required');
       }
@@ -95,7 +150,8 @@ mediaRouter.post(
         assetType: parsedMeta.data.assetType,
         originalFilename: file.originalname || 'upload',
         mimeType: file.mimetype,
-        buffer: file.buffer,
+        filePath: file.path,
+        byteSize: file.size,
       });
 
       const response: ApiResponse<MediaAssetDto> = {
@@ -106,6 +162,8 @@ mediaRouter.post(
       res.status(201).json(response);
     } catch (err) {
       next(err);
+    } finally {
+      await removeTempUploadFile(file?.path);
     }
   },
 );
@@ -113,11 +171,9 @@ mediaRouter.post(
 mediaRouter.get('/:assetId/stream', async (req, res, next) => {
   try {
     const assetId = parseUuidOrThrow(req.params.assetId);
-    const access = await getOwnedMediaAssetAccess(req.authUser!.id, assetId);
-    res.setHeader('Content-Type', access.mimeType);
-    res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('Content-Disposition', 'inline');
-    res.sendFile(access.absolutePath);
+    const rangeHeader = typeof req.headers.range === 'string' ? req.headers.range : undefined;
+    const access = await getOwnedMediaAssetAccess(req.authUser!.id, assetId, rangeHeader);
+    sendMediaAccessResponse(res, access, 'inline');
   } catch (err) {
     next(err);
   }
@@ -128,10 +184,7 @@ mediaRouter.get('/:assetId/download', async (req, res, next) => {
     const assetId = parseUuidOrThrow(req.params.assetId);
     const access = await getOwnedMediaAssetAccess(req.authUser!.id, assetId);
     const safeFilename = sanitizeDownloadFilename(access.originalFilename);
-    res.setHeader('Content-Type', access.mimeType);
-    res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('Content-Disposition', `attachment; filename="${safeFilename}"`);
-    res.sendFile(access.absolutePath);
+    sendMediaAccessResponse(res, access, `attachment; filename="${safeFilename}"`);
   } catch (err) {
     next(err);
   }

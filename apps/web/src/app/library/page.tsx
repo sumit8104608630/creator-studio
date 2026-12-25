@@ -7,6 +7,7 @@ import { ALLOWED_UPLOAD_MIME_TYPES, type MediaAssetDto } from '@creatiq/shared';
 import type { AppDispatch, RootState } from '@/store';
 import { fetchMediaAssets, fetchProjects } from '@/store/slices/workspaceSlice';
 import { apiRequest } from '@/lib/apiClient';
+import { UPLOAD_LIMITS_HINT, validateClientUploadSelection } from '@/lib/uploadValidation';
 import { AppShell } from '@/components/workspace/AppShell';
 
 export default function MediaLibraryPage() {
@@ -49,6 +50,12 @@ export default function MediaLibraryPage() {
   const handleUpload = async (e: FormEvent) => {
     e.preventDefault();
     if (!file) return;
+    const clientValidationError = validateClientUploadSelection(file);
+    if (clientValidationError) {
+      setError(clientValidationError);
+      return;
+    }
+
     setUploading(true);
     setError(null);
 
@@ -94,6 +101,7 @@ export default function MediaLibraryPage() {
     >
       <div className="rounded-xl border border-white/10 bg-[#121622] p-6">
         <h2 className="text-base font-semibold text-white">Upload Media Asset</h2>
+        <p className="mt-1 text-xs text-slate-400">{UPLOAD_LIMITS_HINT}</p>
         <form
           onSubmit={(e) => void handleUpload(e)}
           className="mt-4 flex flex-wrap items-center gap-3"

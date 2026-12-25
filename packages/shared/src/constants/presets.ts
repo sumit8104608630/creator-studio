@@ -36,6 +36,24 @@ export const ALLOWED_UPLOAD_MIME_TYPES = [
 ] as const;
 export type AllowedUploadMimeType = (typeof ALLOWED_UPLOAD_MIME_TYPES)[number];
 
+export const DEFAULT_MAX_IMAGE_UPLOAD_MB = 10;
+export const DEFAULT_MAX_VIDEO_AUDIO_UPLOAD_MB = 100;
+export const DEFAULT_MAX_USER_STORAGE_MB = 500;
+
+export const CLOUDINARY_RESOURCE_TYPES = ['image', 'video'] as const;
+export type CloudinaryResourceType = (typeof CLOUDINARY_RESOURCE_TYPES)[number];
+
+export const CLOUDINARY_DELIVERY_TYPES = ['authenticated'] as const;
+export type CloudinaryDeliveryType = (typeof CLOUDINARY_DELIVERY_TYPES)[number];
+
+export function isImageMimeType(mimeType: string): boolean {
+  return mimeType === 'image/png' || mimeType === 'image/jpeg' || mimeType === 'image/webp';
+}
+
+export function cloudinaryResourceTypeForMime(mimeType: string): CloudinaryResourceType {
+  return isImageMimeType(mimeType) ? 'image' : 'video';
+}
+
 export const OTP_PURPOSES = ['register', 'reset_password'] as const;
 export type OtpPurpose = (typeof OTP_PURPOSES)[number];
 

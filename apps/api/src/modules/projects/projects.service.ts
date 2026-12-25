@@ -10,7 +10,9 @@ import {
   type SupportedLanguage,
   type VisualStylePreset,
 } from '@creatiq/shared';
+import { env } from '../../config/env.js';
 import { query, withTransaction } from '../../db/pool.js';
+import { hasCloudinarySchemaColumns } from '../../db/schemaCapabilities.js';
 import { buildProjectRootRelativePath } from '../../lib/storage.js';
 import { AppError } from '../../middleware/errorHandler.js';
 import {
@@ -373,6 +375,7 @@ export async function deleteUserProjectSafely(
   projectId: string,
 ): Promise<{ deleted: boolean; cleanupOutboxIds: string[] }> {
   const projectRootRelative = buildProjectRootRelativePath(userId, projectId);
+  const hasCloudinaryCols = await hasCloudinarySchemaColumns();
 
   const outboxItems = await withTransaction(async (client) => {
     const projectRes = await client.query<{ id: string }>(
@@ -388,10 +391,21 @@ export async function deleteUserProjectSafely(
       throw new AppError(404, 'PROJECT_NOT_FOUND', 'Project not found');
     }
 
-    // Pre-cascade capture of all media_assets storage paths before FK cascade deletes them.
-    const assetRows = await client.query<{ id: string; storage_path: string }>(
+    const selectCols = hasCloudinaryCols
+      ? 'id, storage_path, provider, public_id, resource_type, delivery_type'
+      : 'id, storage_path';
+
+    // Pre-cascade capture of all media_assets storage metadata before FK cascade deletes them.
+    const assetRows = await client.query<{
+      id: string;
+      storage_path: string;
+      provider?: string | null;
+      public_id?: string | null;
+      resource_type?: 'image' | 'video' | null;
+      delivery_type?: string | null;
+    }>(
       `
-      SELECT id, storage_path
+      SELECT ${selectCols}
       FROM media_assets
       WHERE user_id = $1 AND project_id = $2
       FOR UPDATE
@@ -399,13 +413,21 @@ export async function deleteUserProjectSafely(
       [userId, projectId],
     );
 
-    const entries: OutboxEnqueueInput[] = assetRows.rows.map((asset) => ({
-      cleanupScope: 'asset',
-      targetUserId: userId,
-      targetProjectId: projectId,
-      targetAssetId: asset.id,
-      relativePath: asset.storage_path,
-    }));
+    const entries: OutboxEnqueueInput[] = assetRows.rows.map((asset) => {
+      const storageDriver: 'local' | 'cloudinary' =
+        asset.provider === 'cloudinary' || Boolean(asset.public_id) ? 'cloudinary' : 'local';
+      return {
+        cleanupScope: 'asset',
+        targetUserId: userId,
+        targetProjectId: projectId,
+        targetAssetId: asset.id,
+        relativePath: asset.storage_path,
+        storageDriver,
+        cloudinaryPublicId: asset.public_id ?? null,
+        resourceType: asset.resource_type ?? null,
+        deliveryType: asset.delivery_type === 'authenticated' ? 'authenticated' : null,
+      };
+    });
 
     entries.push({
       cleanupScope: 'project',
@@ -413,6 +435,8 @@ export async function deleteUserProjectSafely(
       targetProjectId: projectId,
       targetAssetId: null,
       relativePath: projectRootRelative,
+      storageDriver: env.STORAGE_DRIVER,
+      deliveryType: env.STORAGE_DRIVER === 'cloudinary' ? 'authenticated' : null,
     });
 
     const createdOutbox = await insertOutboxCleanupEntries(client, entries);

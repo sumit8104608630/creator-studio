@@ -23,6 +23,7 @@ import {
 } from '@creatiq/shared';
 import type { RootState } from '@/store';
 import { apiRequest } from '@/lib/apiClient';
+import { UPLOAD_LIMITS_HINT, validateClientUploadSelection } from '@/lib/uploadValidation';
 import { AppShell } from '@/components/workspace/AppShell';
 
 export default function ProjectDetailPage() {
@@ -107,6 +108,13 @@ export default function ProjectDetailPage() {
   const handleUploadAsset = async (e: FormEvent) => {
     e.preventDefault();
     if (!project || !selectedFile) return;
+
+    const clientValidationError = validateClientUploadSelection(selectedFile);
+    if (clientValidationError) {
+      setError(clientValidationError);
+      setNotice(null);
+      return;
+    }
 
     setUploading(true);
     setError(null);
@@ -434,6 +442,7 @@ export default function ProjectDetailPage() {
 
             <div className="rounded-xl border border-white/10 bg-[#121622] p-6">
               <h2 className="text-base font-semibold text-white">Project Media Assets</h2>
+              <p className="mt-1 text-xs text-slate-400">{UPLOAD_LIMITS_HINT}</p>
               <form
                 onSubmit={(e) => void handleUploadAsset(e)}
                 className="mt-3 flex flex-wrap items-center gap-3"

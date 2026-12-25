@@ -33,6 +33,10 @@ export interface MediaAssetDto {
   durationMs: number | null;
   provider: string | null;
   model: string | null;
+  resourceType: 'image' | 'video' | null;
+  deliveryType: string | null;
+  format: string | null;
+  duration: number | null;
   streamUrl: string;
   downloadUrl: string;
   createdAt: string;
