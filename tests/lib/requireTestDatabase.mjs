@@ -15,7 +15,11 @@ function normalizeDbTarget(rawUrl) {
 export function requireTestDatabase(repoRoot = process.cwd()) {
   dotenv.config({ path: path.resolve(repoRoot, '.env') });
 
-  const mainUrl = (process.env.DATABASE_URL || '').trim();
+  const mainUrl = (
+    process.env.__CREATIQ_ORIGINAL_DATABASE_URL ||
+    process.env.DATABASE_URL ||
+    ''
+  ).trim();
   const testUrl = (process.env.DATABASE_URL_TEST || '').trim();
 
   if (!testUrl) {
@@ -44,6 +48,8 @@ export function requireTestDatabase(repoRoot = process.cwd()) {
         'REFUSED: DATABASE_URL_TEST must not point to the same database as DATABASE_URL.',
       );
     }
+
+    process.env.__CREATIQ_ORIGINAL_DATABASE_URL = mainUrl;
   }
 
   process.env.DATABASE_URL = testUrl;

@@ -20,6 +20,10 @@ const SCREENSHOT_DIR =
   'C:/Users/User/.gemini/antigravity/brain/43b9c75f-06bf-41bc-9942-c262d2b60c0e/playwright_screenshots';
 const TEMP_UPLOAD_PATH =
   'C:/Users/User/.gemini/antigravity/brain/43b9c75f-06bf-41bc-9942-c262d2b60c0e/scratch/pw_sample_cover.png';
+const TEMP_BAD_SIG_UPLOAD_PATH =
+  'C:/Users/User/.gemini/antigravity/brain/43b9c75f-06bf-41bc-9942-c262d2b60c0e/scratch/pw_fake_sig.png';
+const TEMP_TXT_UPLOAD_PATH =
+  'C:/Users/User/.gemini/antigravity/brain/43b9c75f-06bf-41bc-9942-c262d2b60c0e/scratch/pw_wrong_type.txt';
 const TEMP_STORAGE_ROOT =
   'C:/Users/User/.gemini/antigravity/brain/43b9c75f-06bf-41bc-9942-c262d2b60c0e/scratch/pw_test_storage';
 
@@ -207,6 +211,8 @@ test.describe('Phase 2 Full Browser & Responsive E2E Audit', () => {
     await fs.mkdir(SCREENSHOT_DIR, { recursive: true });
     await fs.mkdir(TEMP_STORAGE_ROOT, { recursive: true });
     await fs.writeFile(TEMP_UPLOAD_PATH, Buffer.from(VALID_PNG_BASE64, 'base64'));
+    await fs.writeFile(TEMP_BAD_SIG_UPLOAD_PATH, Buffer.from('not-actually-a-png-file', 'utf8'));
+    await fs.writeFile(TEMP_TXT_UPLOAD_PATH, Buffer.from('plain text file', 'utf8'));
 
     // In-test HTTP OTP responder (only for isolated E2E stack; EMAIL_MOCK_MODE remains false)
     otpServer = http.createServer(async (req, res) => {
@@ -257,6 +263,8 @@ test.describe('Phase 2 Full Browser & Responsive E2E Audit', () => {
       DATABASE_URL: TEST_DATABASE_URL,
       API_PORT: String(ISOLATED_API_PORT),
       WEB_URL: ISOLATED_WEB_URL,
+      STORAGE_DRIVER: 'cloudinary',
+      CLOUDINARY_FOLDER: 'creatiq/test',
       STORAGE_ROOT: TEMP_STORAGE_ROOT,
       EMAIL_MOCK_MODE: 'false',
       EMAIL_SERVICE_URL: `http://127.0.0.1:${otpAddress.port}`,
@@ -309,6 +317,30 @@ test.describe('Phase 2 Full Browser & Responsive E2E Audit', () => {
     }
 
     const { query, closePool } = await import('../../apps/api/dist/db/pool.js');
+    const leftoverMedia = await query<{ public_id: string | null; resource_type: string | null }>(
+      `SELECT public_id, resource_type FROM media_assets WHERE user_id IN (SELECT id FROM users WHERE email = ANY($1::text[]))`,
+      [createdEmails],
+    );
+    if (leftoverMedia.rows.some((r) => Boolean(r.public_id))) {
+      const { v2: cloudinary } = await import('cloudinary');
+      cloudinary.config({
+        cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
+        api_key: process.env.CLOUDINARY_API_KEY,
+        api_secret: process.env.CLOUDINARY_API_SECRET,
+        secure: true,
+      });
+      for (const row of leftoverMedia.rows) {
+        if (row.public_id) {
+          await cloudinary.uploader
+            .destroy(row.public_id, {
+              resource_type: row.resource_type === 'image' ? 'image' : 'video',
+              type: 'authenticated',
+              invalidate: true,
+            })
+            .catch(() => undefined);
+        }
+      }
+    }
     await query(
       `DELETE FROM storage_cleanup_outbox WHERE target_user_id IN (SELECT id FROM users WHERE email = ANY($1::text[]))`,
       [createdEmails],
@@ -319,6 +351,8 @@ test.describe('Phase 2 Full Browser & Responsive E2E Audit', () => {
 
     await fs.rm(TEMP_STORAGE_ROOT, { recursive: true, force: true });
     await fs.rm(TEMP_UPLOAD_PATH, { force: true });
+    await fs.rm(TEMP_BAD_SIG_UPLOAD_PATH, { force: true });
+    await fs.rm(TEMP_TXT_UPLOAD_PATH, { force: true });
   });
 
   test('Suite A: Live http://localhost:3000 auth routes, real OTP send + error/loading states & responsive checks', async ({
@@ -439,6 +473,16 @@ test.describe('Phase 2 Full Browser & Responsive E2E Audit', () => {
     await page.getByRole('button', { name: 'Save Changes' }).click();
     await expect(page.getByText('Project settings saved.')).toBeVisible();
 
+    // Verify clear UI error on wrong file type & magic-byte mismatch before valid upload
+    await page.locator('input[type="file"]').setInputFiles(TEMP_TXT_UPLOAD_PATH);
+    await page.getByRole('button', { name: 'Upload to Project' }).click();
+    await expect(page.getByText(/Unsupported file type/i)).toBeVisible();
+
+    guards.allowNextHttpError('/api/v1/media/upload', 400);
+    await page.locator('input[type="file"]').setInputFiles(TEMP_BAD_SIG_UPLOAD_PATH);
+    await page.getByRole('button', { name: 'Upload to Project' }).click();
+    await expect(page.getByText(/File signature is invalid or unsupported/i)).toBeVisible();
+
     await page.locator('input[type="file"]').setInputFiles(TEMP_UPLOAD_PATH);
     await page.getByRole('button', { name: 'Upload to Project' }).click();
     await expect(page.getByText('Media file uploaded to project workspace.')).toBeVisible();
@@ -485,12 +529,19 @@ test.describe('Phase 2 Full Browser & Responsive E2E Audit', () => {
     await user2Page.getByRole('button', { name: 'Create Account' }).click();
     await expect(user2Page).toHaveURL(/\/verify-otp/);
     await user2Page.locator('#otp').fill('739204');
+    const user2DashResponse = user2Page.waitForResponse(
+      (res) => res.url().includes('/api/v1/dashboard') && res.status() === 200,
+    );
     await user2Page.getByRole('button', { name: 'Verify & Open Workspace' }).click();
     await expect(user2Page).toHaveURL(/\/dashboard/);
+    await user2DashResponse;
+    await user2Page.waitForLoadState('networkidle');
+    await expect(user2Page.getByText(/No projects yet\./i)).toBeVisible();
 
     // User 2 tries opening User 1's project URL & streaming User 1's media asset -> strictly 404
-    user2Guards.allowNextHttpError(`/api/v1/projects/${projectAId}`, 404);
+    // Register /history first so substring matching cannot consume the parent project URL's allowance.
     user2Guards.allowNextHttpError(`/api/v1/projects/${projectAId}/history`, 404);
+    user2Guards.allowNextHttpError(`/api/v1/projects/${projectAId}`, 404);
     await user2Page.goto(`${ISOLATED_WEB_URL}/projects/${projectAId}`, { waitUntil: 'networkidle' });
     await expect(user2Page.getByText('Project not found').first()).toBeVisible();
 
@@ -504,6 +555,7 @@ test.describe('Phase 2 Full Browser & Responsive E2E Audit', () => {
     await user2Page.locator('#confirmText').fill('DELETE');
     await user2Page.getByRole('button', { name: 'Permanently Delete Account' }).click();
     await expect(user2Page).toHaveURL(/\/login/);
+    await user2Page.waitForLoadState('networkidle');
 
     user2Guards.allowNextHttpError('/api/v1/auth/login', 401);
     await user2Page.locator('#email').fill(e2eUser2Email);

@@ -16,6 +16,8 @@
     "lint": "eslint packages/shared/src apps/api/src apps/worker/src && npm run lint --workspace=@creatiq/web",
     "migrate:up": "npm run migrate:up --workspace=@creatiq/api",
     "migrate:status": "npm run migrate:status --workspace=@creatiq/api",
+    "migrate:test:up": "node tests/lib/migrateTestDb.mjs up",
+    "migrate:test:status": "node tests/lib/migrateTestDb.mjs status",
     "test:phase2": "node tests/integration/verify_phase2.mjs",
     "test:phase3a": "node tests/integration/verify_phase3a.mjs",
     "test:phase3a:unit": "node tests/integration/verify_phase3a_unit.mjs",

@@ -18,11 +18,12 @@ const { assertAiGenerationEnabled } = await import(
 assert.throws(
   () => {
     const saved = process.env.DATABASE_URL_TEST;
-    delete process.env.DATABASE_URL_TEST;
+    process.env.DATABASE_URL_TEST = '';
     try {
       requireTestDatabase();
     } finally {
-      if (saved !== undefined) process.env.DATABASE_URL_TEST = saved;
+      if (saved === undefined) delete process.env.DATABASE_URL_TEST;
+      else process.env.DATABASE_URL_TEST = saved;
     }
   },
   /DATABASE_URL_TEST is not set/,

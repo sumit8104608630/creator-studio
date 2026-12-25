@@ -64,11 +64,11 @@ async function createAuthedTestUser(baseUrl, label) {
   const passwordHash = await hashPassword(password);
   const res = await query(
     `
-    INSERT INTO users (email, display_name, password_hash, email_verified_at)
-    VALUES ($1, $2, $3, NOW())
+    INSERT INTO users (email, password_hash, is_verified, verified_at)
+    VALUES ($1, $2, TRUE, NOW())
     RETURNING id
     `,
-    [email, `Test ${label}`, passwordHash],
+    [email, passwordHash],
   );
   const userId = res.rows[0].id;
   createdUserIds.push(userId);
