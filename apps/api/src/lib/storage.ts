@@ -1,5 +1,6 @@
 import fs from 'node:fs/promises';
 import {
+  buildCloudinaryPublicId,
   getCloudinaryProvider,
   getStorageProvider,
   getStorageRoot,
@@ -10,6 +11,7 @@ import {
 import type { CloudinaryResourceType } from '@creatiq/shared';
 
 export {
+  buildCloudinaryPublicId,
   getCloudinaryProvider,
   getStorageProvider,
   getStorageRoot,

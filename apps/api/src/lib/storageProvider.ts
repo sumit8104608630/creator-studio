@@ -430,10 +430,22 @@ export class CloudinaryStorageProvider implements StorageProvider {
     }
   }
 
-  async deleteAuthenticatedPrefix(relativePrefix: string): Promise<void> {
+  async deleteAuthenticatedPrefix(
+    relativePrefix: string,
+    options?: {
+      publicIdPrefix?: string | null;
+      resourceType?: CloudinaryResourceType | null;
+    },
+  ): Promise<void> {
     this.ensureConfigured();
-    const normalizedPrefix = buildCloudinaryPublicId(relativePrefix.replace(/\/+$/, ''));
-    for (const resourceType of ['image', 'video'] as const) {
+    const normalizedPrefix =
+      options?.publicIdPrefix ||
+      buildCloudinaryPublicId(relativePrefix.replace(/\/+$/, ''));
+    const resourceTypes: CloudinaryResourceType[] = options?.resourceType
+      ? [options.resourceType]
+      : ['image', 'video'];
+
+    for (const resourceType of resourceTypes) {
       try {
         await cloudinary.api.delete_resources_by_prefix(`${normalizedPrefix}/`, {
           resource_type: resourceType,
@@ -479,7 +491,10 @@ export class CloudinaryStorageProvider implements StorageProvider {
     }
 
     if (options?.isPrefix) {
-      await this.deleteAuthenticatedPrefix(keyOrPrefix);
+      await this.deleteAuthenticatedPrefix(keyOrPrefix, {
+        publicIdPrefix: options.publicId ?? null,
+        resourceType: options.resourceType ?? null,
+      });
       return;
     }
 

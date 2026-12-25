@@ -10,12 +10,12 @@ import {
   type SupportedLanguage,
   type VisualStylePreset,
 } from '@creatiq/shared';
-import { env } from '../../config/env.js';
 import { query, withTransaction } from '../../db/pool.js';
 import { hasCloudinarySchemaColumns } from '../../db/schemaCapabilities.js';
 import { buildProjectRootRelativePath } from '../../lib/storage.js';
 import { AppError } from '../../middleware/errorHandler.js';
 import {
+  buildPrefixCleanupOutboxEntries,
   executeImmediateCleanupWithOutboxFallback,
   insertOutboxCleanupEntries,
   type OutboxEnqueueInput,
@@ -429,15 +429,14 @@ export async function deleteUserProjectSafely(
       };
     });
 
-    entries.push({
-      cleanupScope: 'project',
-      targetUserId: userId,
-      targetProjectId: projectId,
-      targetAssetId: null,
-      relativePath: projectRootRelative,
-      storageDriver: env.STORAGE_DRIVER,
-      deliveryType: env.STORAGE_DRIVER === 'cloudinary' ? 'authenticated' : null,
-    });
+    entries.push(
+      ...buildPrefixCleanupOutboxEntries({
+        cleanupScope: 'project',
+        targetUserId: userId,
+        targetProjectId: projectId,
+        relativePath: projectRootRelative,
+      }),
+    );
 
     const createdOutbox = await insertOutboxCleanupEntries(client, entries);
 

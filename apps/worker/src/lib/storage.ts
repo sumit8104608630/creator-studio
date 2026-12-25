@@ -94,8 +94,13 @@ export async function removeCloudinaryTarget(target: CleanupTargetDescriptor): P
   const isPrefix = target.cleanupScope === 'account' || target.cleanupScope === 'project';
   if (isPrefix) {
     const folder = env.CLOUDINARY_FOLDER.replace(/^\/+|\/+$/g, '');
-    const prefix = `${folder}/${target.relativePath.replace(/^\/+|\/+$/g, '')}`;
-    for (const resourceType of ['image', 'video'] as const) {
+    const prefix =
+      target.cloudinaryPublicId || `${folder}/${target.relativePath.replace(/^\/+|\/+$/g, '')}`;
+    const resourceTypes: CloudinaryResourceType[] = target.resourceType
+      ? [target.resourceType]
+      : ['image', 'video'];
+
+    for (const resourceType of resourceTypes) {
       try {
         await cloudinary.api.delete_resources_by_prefix(`${prefix}/`, {
           resource_type: resourceType,

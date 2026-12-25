@@ -4,7 +4,7 @@ import { env } from '../config/env.js';
 import { query } from '../db/pool.js';
 import { hasCloudinarySchemaColumns } from '../db/schemaCapabilities.js';
 import { logger } from '../lib/logger.js';
-import { removeStorageTarget } from '../lib/storage.js';
+import { buildCloudinaryPublicId, removeStorageTarget } from '../lib/storage.js';
 import { enqueueCleanupJobs, type StorageCleanupJobPayload } from '../queue/redis.js';
 
 export interface OutboxEnqueueInput {
@@ -17,6 +17,40 @@ export interface OutboxEnqueueInput {
   cloudinaryPublicId?: string | null;
   resourceType?: CloudinaryResourceType | null;
   deliveryType?: 'authenticated' | null;
+}
+
+export function buildPrefixCleanupOutboxEntries(params: {
+  cleanupScope: 'account' | 'project';
+  targetUserId: string;
+  targetProjectId: string | null;
+  relativePath: string;
+}): OutboxEnqueueInput[] {
+  if (env.STORAGE_DRIVER === 'cloudinary') {
+    const prefixPublicId = buildCloudinaryPublicId(params.relativePath);
+    return (['image', 'video'] as const).map((resourceType) => ({
+      cleanupScope: params.cleanupScope,
+      targetUserId: params.targetUserId,
+      targetProjectId: params.targetProjectId,
+      targetAssetId: null,
+      relativePath: params.relativePath,
+      storageDriver: 'cloudinary',
+      cloudinaryPublicId: prefixPublicId,
+      resourceType,
+      deliveryType: 'authenticated',
+    }));
+  }
+
+  return [
+    {
+      cleanupScope: params.cleanupScope,
+      targetUserId: params.targetUserId,
+      targetProjectId: params.targetProjectId,
+      targetAssetId: null,
+      relativePath: params.relativePath,
+      storageDriver: 'local',
+      deliveryType: null,
+    },
+  ];
 }
 
 export interface InsertedOutboxEntry {

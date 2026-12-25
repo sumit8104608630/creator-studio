@@ -23,14 +23,14 @@ export async function hasCloudinarySchemaColumns(): Promise<boolean> {
     FROM information_schema.columns
     WHERE table_schema = 'public'
       AND (
-        (table_name = 'media_assets' AND column_name IN ('public_id', 'resource_type', 'delivery_type', 'version', 'format', 'bytes', 'duration'))
+        (table_name = 'media_assets' AND column_name IN ('public_id', 'resource_type', 'delivery_type', 'version', 'format', 'duration'))
         OR (table_name = 'storage_cleanup_outbox' AND column_name IN ('storage_driver', 'cloudinary_public_id', 'resource_type', 'delivery_type'))
       )
     `,
   );
 
   const count = Number.parseInt(res.rows[0]?.cnt ?? '0', 10);
-  cachedCloudinarySchemaSupport = count === 11;
+  cachedCloudinarySchemaSupport = count === 10;
   return cachedCloudinarySchemaSupport;
 }
 

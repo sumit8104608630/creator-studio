@@ -261,9 +261,9 @@ export async function createUploadedMediaAsset(
           INSERT INTO media_assets (
             id, user_id, project_id, asset_type, original_filename,
             mime_type, storage_path, byte_size, duration_ms, provider,
-            public_id, resource_type, delivery_type, version, format, bytes, duration
+            public_id, resource_type, delivery_type, version, format, duration
           )
-          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
+          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
           RETURNING id, user_id, project_id, asset_type, original_filename,
                     mime_type, storage_path, byte_size, width, height,
                     duration_ms, provider, model, public_id, resource_type,
@@ -285,7 +285,6 @@ export async function createUploadedMediaAsset(
             stored.deliveryType,
             stored.version,
             stored.format ?? validatedFile.format,
-            stored.bytes,
             stored.duration,
           ],
         );

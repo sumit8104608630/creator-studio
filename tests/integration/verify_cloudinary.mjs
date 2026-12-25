@@ -262,6 +262,27 @@ try {
   assert.equal(tooBig.status, 413);
   console.log('[PASS] Magic-byte verification and oversized upload limits enforced');
 
+  // 2b. Verify 004 schema constraints: no duplicate bytes column, provider strictly 'local'|'cloudinary', outbox cloudinary check
+  const bytesColCheck = await query(
+    `SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'media_assets' AND column_name = 'bytes'`,
+  );
+  assert.equal(bytesColCheck.rowCount, 0, 'Duplicate media_assets.bytes column must not exist');
+  await assert.rejects(
+    query(
+      `INSERT INTO media_assets (user_id, project_id, asset_type, mime_type, storage_path, byte_size, provider) VALUES ($1, $2, 'user_upload', 'image/png', $3, 10, 'user_upload')`,
+      [owner.userId, projectId, `users/${owner.userId}/projects/${projectId}/bad_provider.png`],
+    ),
+    /chk_media_assets_provider/,
+  );
+  await assert.rejects(
+    query(
+      `INSERT INTO storage_cleanup_outbox (cleanup_scope, target_user_id, relative_path, storage_driver) VALUES ('asset', $1, 'users/test/file.png', 'cloudinary')`,
+      [owner.userId],
+    ),
+    /chk_cleanup_cloudinary_integrity/,
+  );
+  console.log('[PASS] 004 schema constraints enforced (no duplicate bytes, strict provider, strict outbox cloudinary check)');
+
   // 3. Failed DB write queues & cleans up Cloudinary asset (zero orphans)
   const tempCopy = path.join(fixtureDir, 'orphan_check.png');
   await fs.copyFile(fixtures.pngPath, tempCopy);

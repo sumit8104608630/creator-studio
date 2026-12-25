@@ -1,10 +1,10 @@
-import { env } from '../../config/env.js';
 import { withTransaction } from '../../db/pool.js';
 import { hasCloudinarySchemaColumns } from '../../db/schemaCapabilities.js';
 import { verifyPassword } from '../../lib/password.js';
 import { buildUserRootRelativePath } from '../../lib/storage.js';
 import { AppError } from '../../middleware/errorHandler.js';
 import {
+  buildPrefixCleanupOutboxEntries,
   executeImmediateCleanupWithOutboxFallback,
   insertOutboxCleanupEntries,
   type OutboxEnqueueInput,
@@ -72,15 +72,14 @@ export async function deleteUserAccountSafely(
       }
     }
 
-    entries.push({
-      cleanupScope: 'account',
-      targetUserId: userId,
-      targetProjectId: null,
-      targetAssetId: null,
-      relativePath: userRootRelative,
-      storageDriver: env.STORAGE_DRIVER,
-      deliveryType: env.STORAGE_DRIVER === 'cloudinary' ? 'authenticated' : null,
-    });
+    entries.push(
+      ...buildPrefixCleanupOutboxEntries({
+        cleanupScope: 'account',
+        targetUserId: userId,
+        targetProjectId: null,
+        relativePath: userRootRelative,
+      }),
+    );
 
     const createdOutbox = await insertOutboxCleanupEntries(client, entries);
 
