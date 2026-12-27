@@ -14,7 +14,7 @@ import { AppError } from '../../middleware/errorHandler.js';
 import { getQueueForJobType } from '../../queue/redis.js';
 import { assertAiGenerationEnabled } from '../usage/budget.service.js';
 
-interface GenerationJobRow {
+export interface GenerationJobRow {
   id: string;
   user_id: string;
   project_id: string;
@@ -120,17 +120,23 @@ export interface DispatchJobOptions {
 
 async function defaultEnqueueJob(job: GenerationJobDto): Promise<string> {
   const queue = getQueueForJobType(job.jobType);
+  const bullId = job.currentStage === 'P1' ? job.id : `${job.id}__${job.currentStage}__a1`;
   const added = await queue.add(
     job.jobType,
-    { jobId: job.id, userId: job.userId, projectId: job.projectId },
     {
       jobId: job.id,
+      userId: job.userId,
+      projectId: job.projectId,
+      resumeStage: job.currentStage,
+    },
+    {
+      jobId: bullId,
       attempts: 1, // Provider-level retries are explicitly managed; unknown timeouts never auto-retry.
       removeOnComplete: 100,
       removeOnFail: 200,
     },
   );
-  return String(added.id ?? job.id);
+  return String(added.id ?? bullId);
 }
 
 /**

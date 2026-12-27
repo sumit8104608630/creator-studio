@@ -2,6 +2,7 @@ import { env } from './config/env.js';
 import { checkPostgresHealth, closePool } from './db/pool.js';
 import { startJobOutboxSweeper } from './jobs/jobOutboxSweeper.js';
 import { startStorageCleanupWorker } from './jobs/storageCleanupWorker.js';
+import { startVideoPipelineWorker } from './jobs/studioPipelineWorker.js';
 import { logger } from './lib/logger.js';
 import {
   checkRedisHealth,
@@ -17,6 +18,7 @@ async function bootstrap(): Promise<void> {
   ]);
 
   const healthWorker = startHealthWorker(redis);
+  const videoPipelineWorker = startVideoPipelineWorker(redis);
   const cleanupHandle = startStorageCleanupWorker(redis);
   const jobSweeperHandle = startJobOutboxSweeper(redis);
 
@@ -32,7 +34,11 @@ async function bootstrap(): Promise<void> {
     logger.info('Shutting down worker', { signal });
     jobSweeperHandle.stop();
     cleanupHandle.stopSweepTimer();
-    await Promise.all([healthWorker.close(), cleanupHandle.worker.close()]);
+    await Promise.all([
+      healthWorker.close(),
+      videoPipelineWorker.close(),
+      cleanupHandle.worker.close(),
+    ]);
     if (redis.status !== 'wait' && redis.status !== 'end') {
       await redis.quit().catch(() => {
         redis.disconnect();

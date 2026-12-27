@@ -9,6 +9,7 @@ import { authRouter } from './modules/auth/auth.routes.js';
 import { jobsRouter } from './modules/jobs/jobs.routes.js';
 import { mediaRouter } from './modules/media/media.routes.js';
 import { dashboardRouter, projectsRouter } from './modules/projects/projects.routes.js';
+import { studioRouter } from './modules/studio/studio.routes.js';
 import { usageRouter } from './modules/usage/usage.routes.js';
 import { healthRouter } from './routes/health.js';
 
@@ -32,6 +33,7 @@ export function createApp() {
   app.use('/api/v1/auth', authRouter);
   app.use('/api/v1/account', accountRouter);
   app.use('/api/v1/dashboard', dashboardRouter);
+  app.use('/api/v1/projects/:projectId/studio', studioRouter);
   app.use('/api/v1/projects', projectsRouter);
   app.use('/api/v1/jobs', jobsRouter);
   app.use('/api/v1/usage', usageRouter);

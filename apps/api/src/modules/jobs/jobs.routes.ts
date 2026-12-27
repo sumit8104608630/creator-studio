@@ -2,6 +2,7 @@ import { Router } from 'express';
 import {
   createGenerationJobSchema,
   idempotencyKeySchema,
+  retryUnknownJobSchema,
   uuidParamSchema,
   type ApiResponse,
   type CreateGenerationJobResultDto,
@@ -9,6 +10,7 @@ import {
   type JobStageDto,
   type JobType,
 } from '@creatiq/shared';
+import { retryUnknownGenerationJob } from '../studio/studio.service.js';
 import { requireAuth } from '../../middleware/auth.js';
 import { requireCsrf, requireOrigin } from '../../middleware/csrf.js';
 import { AppError } from '../../middleware/errorHandler.js';
@@ -85,6 +87,30 @@ jobsRouter.get('/:id', async (req, res, next) => {
   }
 });
 
+jobsRouter.post(
+  '/:id/retry-unknown',
+  requireOrigin({ requireHeader: true }),
+  requireCsrf,
+  validateBody(retryUnknownJobSchema),
+  async (req, res, next) => {
+    try {
+      const parsedId = uuidParamSchema.safeParse(req.params.id);
+      if (!parsedId.success) {
+        throw new AppError(400, 'INVALID_ID', 'Invalid job ID format');
+      }
+      const data = await retryUnknownGenerationJob(req.authUser!.id, parsedId.data);
+      const response: ApiResponse<GenerationJobDto> = {
+        success: true,
+        data,
+        error: null,
+      };
+      res.status(200).json(response);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
 jobsRouter.get('/project/:projectId', async (req, res, next) => {
   try {
     const parsedId = uuidParamSchema.safeParse(req.params.projectId);
@@ -102,3 +128,27 @@ jobsRouter.get('/project/:projectId', async (req, res, next) => {
     next(err);
   }
 });
+
+jobsRouter.post(
+  '/:id/retry-unknown',
+  requireOrigin({ requireHeader: true }),
+  requireCsrf,
+  validateBody(retryUnknownJobSchema),
+  async (req, res, next) => {
+    try {
+      const parsedId = uuidParamSchema.safeParse(req.params.id);
+      if (!parsedId.success) {
+        throw new AppError(400, 'INVALID_ID', 'Invalid job ID format');
+      }
+      const data = await retryUnknownGenerationJob(req.authUser!.id, parsedId.data);
+      const response: ApiResponse<GenerationJobDto> = {
+        success: true,
+        data,
+        error: null,
+      };
+      res.status(200).json(response);
+    } catch (err) {
+      next(err);
+    }
+  },
+);

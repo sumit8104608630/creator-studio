@@ -1,6 +1,6 @@
 import type { Redis } from 'ioredis';
 import { Queue } from 'bullmq';
-import { SYSTEM_QUEUES, type JobType } from '@creatiq/shared';
+import { SYSTEM_QUEUES, type JobStatus, type JobType, type PipelineStageCode } from '@creatiq/shared';
 import { query, pool } from '../db/pool.js';
 import { logger } from '../lib/logger.js';
 
@@ -9,6 +9,9 @@ interface UnenqueuedJobRow {
   user_id: string;
   project_id: string;
   job_type: JobType;
+  current_stage: PipelineStageCode;
+  status: JobStatus;
+  max_stage_attempt: number;
 }
 
 export interface JobOutboxSweepOptions {
@@ -23,7 +26,8 @@ export interface JobOutboxSweepResult {
 
 /**
  * Sweeps generation_jobs rows committed with enqueue_status IN ('pending', 'failed')
- * and status IN ('PENDING', 'VALIDATING') so a process crash between DB commit and
+ * across all recoverable active states (including post-approval transitions such as
+ * STORYBOARDING and future P5+ states) so a crash between DB commit / approval and
  * BullMQ enqueue cannot lose a job.
  */
 export async function sweepPendingJobOutbox(
@@ -38,13 +42,36 @@ export async function sweepPendingJobOutbox(
     await client.query('BEGIN');
     const selectRes = await client.query<UnenqueuedJobRow>(
       `
-      SELECT id, user_id, project_id, job_type
-      FROM generation_jobs
-      WHERE enqueue_status IN ('pending', 'failed')
-        AND status IN ('PENDING', 'VALIDATING')
-      ORDER BY created_at ASC
+      SELECT
+        j.id,
+        j.user_id,
+        j.project_id,
+        j.job_type,
+        j.current_stage,
+        j.status,
+        COALESCE(
+          (
+            SELECT MAX(s.attempt_number)
+            FROM job_stages s
+            WHERE s.job_id = j.id AND s.stage_code = j.current_stage
+          ),
+          1
+        )::int AS max_stage_attempt
+      FROM generation_jobs j
+      WHERE j.enqueue_status IN ('pending', 'failed')
+        AND j.status IN (
+          'PENDING',
+          'VALIDATING',
+          'PROMPTING',
+          'STORYBOARDING',
+          'GENERATING_VISUALS',
+          'GENERATING_AUDIO',
+          'RENDERING',
+          'QUALITY_CHECK'
+        )
+      ORDER BY j.created_at ASC
       LIMIT $1
-      FOR UPDATE SKIP LOCKED
+      FOR UPDATE OF j SKIP LOCKED
       `,
       [batchSize],
     );
@@ -85,16 +112,31 @@ export async function sweepPendingJobOutbox(
   try {
     for (const job of claimed) {
       try {
+        const defaultBullId =
+          job.current_stage === 'P1' && job.max_stage_attempt <= 1
+            ? job.id
+            : `${job.id}__${job.current_stage}__a${job.max_stage_attempt}`;
+
         const bullmqJobId = options.enqueueFn
           ? await options.enqueueFn(job)
           : String(
               (
                 await getQueue(job.job_type).add(
                   job.job_type,
-                  { jobId: job.id, userId: job.user_id, projectId: job.project_id },
-                  { jobId: job.id, attempts: 1, removeOnComplete: 100, removeOnFail: 200 },
+                  {
+                    jobId: job.id,
+                    userId: job.user_id,
+                    projectId: job.project_id,
+                    resumeStage: job.current_stage,
+                  },
+                  {
+                    jobId: defaultBullId,
+                    attempts: 1,
+                    removeOnComplete: 100,
+                    removeOnFail: 200,
+                  },
                 )
-              ).id ?? job.id,
+              ).id ?? defaultBullId,
             );
 
         await query(
