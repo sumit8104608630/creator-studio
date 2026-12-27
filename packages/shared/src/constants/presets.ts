@@ -76,6 +76,26 @@ export type VisualStylePreset = (typeof VISUAL_STYLE_PRESETS)[number];
 export const SUPPORTED_LANGUAGES = ['en'] as const;
 export type SupportedLanguage = (typeof SUPPORTED_LANGUAGES)[number];
 
+export const MOTION_PRESETS = [
+  'zoom_in',
+  'zoom_out',
+  'pan_left',
+  'pan_right',
+  'static',
+] as const;
+export type MotionPreset = (typeof MOTION_PRESETS)[number];
+
+export const TEXT_PROVIDER_MODES = ['fake', 'gemini'] as const;
+export type TextProviderMode = (typeof TEXT_PROVIDER_MODES)[number];
+
+export const GEMINI_TEXT_MODELS = [
+  'gemini-3.5-flash-lite',
+  'gemini-3.6-flash',
+  'gemini-3.8-flash',
+  'gemini-4-hydrogen',
+] as const;
+export type GeminiTextModelId = (typeof GEMINI_TEXT_MODELS)[number];
+
 export const PIPELINE_STAGES = [
   'P1',
   'P2',
