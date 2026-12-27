@@ -10,6 +10,7 @@ requireTestDatabase();
 // Point storage to an isolated verification subdirectory before importing compiled modules
 const testStorageRoot = path.resolve(process.cwd(), 'test-results/verify_phase2_storage');
 process.env.STORAGE_ROOT = testStorageRoot;
+process.env.STORAGE_DRIVER = 'local';
 
 const shared = await import('../../packages/shared/dist/index.js');
 const { env } = await import('../../apps/api/dist/config/env.js');
