@@ -5,6 +5,8 @@ import {
   generatedScriptOutputSchema,
   generatedStoryboardOutputSchema,
   getDurationToleranceBounds,
+  getModelPricingRate,
+  MAX_TEXT_STAGE_OUTPUT_TOKENS,
   validateScriptFitsDuration,
   validateStoryboardFitsDuration,
   type DurationPresetSec,
@@ -38,6 +40,8 @@ export interface StudioProjectBriefInput {
 
 export interface TextGenerationUsage {
   inputTokens: number;
+  candidateTokens: number;
+  thinkingTokens: number;
   outputTokens: number;
   actualCostUsd: number;
 }
@@ -247,6 +251,8 @@ function buildScenarioFailureIfNeeded(
     return Promise.reject(
       new ProviderContentBlockedError('Fake safety filter blocked prompt content (SAFETY).', {
         inputTokens: 180,
+        candidateTokens: 0,
+        thinkingTokens: 0,
         outputTokens: 0,
         actualCostUsd: calculateActualTextCostUsd(modelName, 180, 0),
       }),
@@ -257,8 +263,10 @@ function buildScenarioFailureIfNeeded(
     scenario === 'invalid_json_always' ||
     (scenario === 'invalid_json_once' && attempt === 1)
   ) {
-    const usage = {
+    const usage: TextGenerationUsage = {
       inputTokens: 450,
+      candidateTokens: 90,
+      thinkingTokens: 30,
       outputTokens: 120,
       actualCostUsd: calculateActualTextCostUsd(modelName, 450, 120),
     };
@@ -279,6 +287,7 @@ export class FakeTextProvider implements TextGenerationProvider {
   public readonly modelName: string;
 
   constructor(modelName = 'gemini-3.5-flash-lite') {
+    getModelPricingRate(modelName);
     this.modelName = modelName;
   }
 
@@ -317,12 +326,16 @@ export class FakeTextProvider implements TextGenerationProvider {
     });
 
     const inputTokens = 420;
-    const outputTokens = 210;
+    const candidateTokens = 160;
+    const thinkingTokens = 50;
+    const outputTokens = candidateTokens + thinkingTokens;
     return {
       data: result,
       rawText: JSON.stringify(result),
       usage: {
         inputTokens,
+        candidateTokens,
+        thinkingTokens,
         outputTokens,
         actualCostUsd: calculateActualTextCostUsd(this.modelName, inputTokens, outputTokens),
       },
@@ -348,8 +361,10 @@ export class FakeTextProvider implements TextGenerationProvider {
 
     if (brief.testScenario === 'duration_mismatch_once' && options.attempt === 1) {
       const badDuration = brief.durationPresetSec === 15 ? 85 : 16;
-      const usage = {
+      const usage: TextGenerationUsage = {
         inputTokens: 600,
+        candidateTokens: 200,
+        thinkingTokens: 50,
         outputTokens: 250,
         actualCostUsd: calculateActualTextCostUsd(this.modelName, 600, 250),
       };
@@ -398,18 +413,24 @@ export class FakeTextProvider implements TextGenerationProvider {
     if (!fit.ok) {
       throw new ProviderInvalidOutputError(fit.message, JSON.stringify(parsed), {
         inputTokens: 650,
+        candidateTokens: 320,
+        thinkingTokens: 80,
         outputTokens: 400,
         actualCostUsd: calculateActualTextCostUsd(this.modelName, 650, 400),
       });
     }
 
     const inputTokens = options.repairInvalidRaw ? 820 : 650;
-    const outputTokens = 410;
+    const candidateTokens = 320;
+    const thinkingTokens = 90;
+    const outputTokens = candidateTokens + thinkingTokens;
     return {
       data: parsed,
       rawText: JSON.stringify(parsed),
       usage: {
         inputTokens,
+        candidateTokens,
+        thinkingTokens,
         outputTokens,
         actualCostUsd: calculateActualTextCostUsd(this.modelName, inputTokens, outputTokens),
       },
@@ -469,18 +490,24 @@ export class FakeTextProvider implements TextGenerationProvider {
     if (!fit.ok) {
       throw new ProviderInvalidOutputError(fit.message, JSON.stringify(parsed), {
         inputTokens: 780,
+        candidateTokens: 420,
+        thinkingTokens: 100,
         outputTokens: 520,
         actualCostUsd: calculateActualTextCostUsd(this.modelName, 780, 520),
       });
     }
 
     const inputTokens = options.repairInvalidRaw ? 980 : 780;
-    const outputTokens = 520;
+    const candidateTokens = 420;
+    const thinkingTokens = 100;
+    const outputTokens = candidateTokens + thinkingTokens;
     return {
       data: parsed,
       rawText: JSON.stringify(parsed),
       usage: {
         inputTokens,
+        candidateTokens,
+        thinkingTokens,
         outputTokens,
         actualCostUsd: calculateActualTextCostUsd(this.modelName, inputTokens, outputTokens),
       },
@@ -502,6 +529,7 @@ export class GeminiTextProvider implements TextGenerationProvider {
   private readonly client: GeminiClientLike;
 
   constructor(modelName = env.GEMINI_TEXT_MODEL, client?: GeminiClientLike) {
+    getModelPricingRate(modelName);
     this.modelName = modelName;
     if (client) {
       this.client = client;
@@ -516,10 +544,16 @@ export class GeminiTextProvider implements TextGenerationProvider {
   }
 
   private extractUsage(response: GenerateContentResponse): TextGenerationUsage {
-    const inputTokens = response.usageMetadata?.promptTokenCount ?? 0;
-    const outputTokens = response.usageMetadata?.candidatesTokenCount ?? 0;
+    const inputTokens =
+      (response.usageMetadata?.promptTokenCount ?? 0) +
+      (response.usageMetadata?.toolUsePromptTokenCount ?? 0);
+    const candidateTokens = response.usageMetadata?.candidatesTokenCount ?? 0;
+    const thinkingTokens = response.usageMetadata?.thoughtsTokenCount ?? 0;
+    const outputTokens = candidateTokens + thinkingTokens;
     return {
       inputTokens,
+      candidateTokens,
+      thinkingTokens,
       outputTokens,
       actualCostUsd: calculateActualTextCostUsd(this.modelName, inputTokens, outputTokens),
     };
@@ -541,6 +575,7 @@ export class GeminiTextProvider implements TextGenerationProvider {
           systemInstruction,
           responseMimeType: 'application/json',
           responseJsonSchema: jsonSchema,
+          maxOutputTokens: MAX_TEXT_STAGE_OUTPUT_TOKENS,
           abortSignal,
         },
       });

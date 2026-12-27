@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { GEMINI_MODEL_PRICING } from '../schemas/studio.js';
 
 const booleanFromEnv = z
   .union([z.boolean(), z.string()])
@@ -38,7 +39,13 @@ const baseBackendSchema = z.object({
   ARGON2_PARALLELISM: z.coerce.number().int().min(1).default(1),
   MAX_UPLOAD_MB: z.coerce.number().int().min(1).max(100).default(25),
   GEMINI_API_KEY: z.string().optional().default(''),
-  GEMINI_TEXT_MODEL: z.string().min(1).default('gemini-3.5-flash-lite'),
+  GEMINI_TEXT_MODEL: z
+    .string()
+    .min(1)
+    .default('gemini-3.5-flash-lite')
+    .refine((model) => Object.hasOwn(GEMINI_MODEL_PRICING, model), {
+      message: 'GEMINI_TEXT_MODEL must have an explicit rate in GEMINI_MODEL_PRICING',
+    }),
   GEMINI_IMAGE_MODEL: z.string().min(1).default('gemini-2.5-flash-image'),
   AI_TEXT_PROVIDER: z.enum(['fake', 'gemini']).default('fake'),
   GEMINI_REQUEST_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120000).default(25000),

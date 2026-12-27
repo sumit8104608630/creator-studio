@@ -55,41 +55,53 @@ export const GEMINI_MODEL_PRICING: Record<string, ModelPricingRate> = {
   },
 };
 
-const FALLBACK_MODEL_RATE: ModelPricingRate = {
-  model: 'custom',
-  label: 'Custom / Conservative Fallback',
-  tierStatus: 'Fallback cap',
-  inputPerMillionUsd: 2.0,
-  outputPerMillionUsd: 12.0,
-  freeTierAvailable: false,
-};
+export const MAX_TEXT_STAGE_INPUT_TOKENS = 6_000;
+export const MAX_TEXT_STAGE_OUTPUT_TOKENS = 8_192;
 
 export function getModelPricingRate(model: string): ModelPricingRate {
-  return GEMINI_MODEL_PRICING[model] ?? FALLBACK_MODEL_RATE;
+  if (!Object.hasOwn(GEMINI_MODEL_PRICING, model)) {
+    throw new Error(
+      `Refusing unpriced AI model "${model}": model must exist in GEMINI_MODEL_PRICING`,
+    );
+  }
+  return GEMINI_MODEL_PRICING[model]!;
 }
 
 function roundUsdMicros(amount: number): number {
   return Math.round(Math.max(0, amount) * 1_000_000) / 1_000_000;
 }
 
+/**
+ * Computes actual token spend for a model, where outputTokensIncludingThinking MUST include
+ * both visible candidate tokens and Gemini thinking tokens (`thoughtsTokenCount`).
+ */
 export function calculateActualTextCostUsd(
   model: string,
   inputTokens: number,
-  outputTokens: number,
+  outputTokensIncludingThinking: number,
 ): number {
   const rate = getModelPricingRate(model);
   const inputCost = (Math.max(0, inputTokens) / 1_000_000) * rate.inputPerMillionUsd;
-  const outputCost = (Math.max(0, outputTokens) / 1_000_000) * rate.outputPerMillionUsd;
+  const outputCost =
+    (Math.max(0, outputTokensIncludingThinking) / 1_000_000) * rate.outputPerMillionUsd;
   return roundUsdMicros(inputCost + outputCost);
 }
 
+/**
+ * Reserves the worst-case stage cost upfront, bounding maxOutputTokens (candidate + thinking)
+ * to MAX_TEXT_STAGE_OUTPUT_TOKENS and refusing any unpriced model.
+ */
 export function estimateMaxTextStageCostUsd(
   model: string,
-  maxInputTokens = 4_000,
-  maxOutputTokens = 4_000,
+  maxInputTokens = MAX_TEXT_STAGE_INPUT_TOKENS,
+  maxOutputTokensIncludingThinking = MAX_TEXT_STAGE_OUTPUT_TOKENS,
 ): number {
-  const raw = calculateActualTextCostUsd(model, maxInputTokens, maxOutputTokens);
-  return Math.max(0.005, roundUsdMicros(raw * 1.25));
+  const raw = calculateActualTextCostUsd(
+    model,
+    maxInputTokens,
+    maxOutputTokensIncludingThinking,
+  );
+  return Math.max(0.005, roundUsdMicros(raw * 1.1));
 }
 
 export interface DurationToleranceBounds {
@@ -223,7 +235,7 @@ export const generateStudioRequestSchema = z.object({
 
 export const textProviderConfigSchema = z.object({
   provider: z.enum(TEXT_PROVIDER_MODES),
-  model: z.enum(GEMINI_TEXT_MODELS).or(z.string().min(1)),
+  model: z.enum(GEMINI_TEXT_MODELS),
   durationPresetSec: z.union([
     z.literal(DURATION_PRESETS[0]),
     z.literal(DURATION_PRESETS[1]),

@@ -218,6 +218,7 @@ async function runTextStageWithOneRepair<T>(params: {
     | { kind: 'terminal'; jobStatus: 'FAILED' | 'UNKNOWN'; code: string; message: string }
   > => {
     let reservationId: string;
+    let reservedCostUsd = maxStageCost;
     try {
       const reservation = await reserveWorkerAiBudget({
         userId: params.userId,
@@ -230,6 +231,7 @@ async function runTextStageWithOneRepair<T>(params: {
         now: params.now,
       });
       reservationId = reservation.usageRecordId;
+      reservedCostUsd = reservation.reservedCostUsd;
     } catch (err) {
       const code = err instanceof WorkerBudgetError ? err.code : 'BUDGET_CHECK_UNAVAILABLE';
       const msg = err instanceof Error ? err.message : 'Budget check failed';
@@ -244,6 +246,18 @@ async function runTextStageWithOneRepair<T>(params: {
         actualCostUsd: result.usage.actualCostUsd,
         inputTokens: result.usage.inputTokens,
         outputTokens: result.usage.outputTokens,
+      });
+      logger.info('Settled AI text stage usage', {
+        jobId: params.jobId,
+        stageCode: params.stageCode,
+        operation: opName,
+        model: params.provider.modelName,
+        inputTokens: result.usage.inputTokens,
+        candidateTokens: result.usage.candidateTokens,
+        thinkingTokens: result.usage.thinkingTokens,
+        billedOutputTokens: result.usage.outputTokens,
+        reservedCostUsd,
+        actualCostUsd: result.usage.actualCostUsd,
       });
       return { kind: 'ok', result };
     } catch (err) {

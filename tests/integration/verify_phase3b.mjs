@@ -4,6 +4,7 @@ import { requireTestDatabase } from '../lib/requireTestDatabase.mjs';
 
 requireTestDatabase();
 
+const shared = await import('../../packages/shared/dist/index.js');
 const { env } = await import('../../apps/api/dist/config/env.js');
 assert.equal(
   env.AI_TEXT_PROVIDER,
@@ -14,6 +15,12 @@ assert.equal(
 const { closePool, query } = await import('../../apps/api/dist/db/pool.js');
 const { closeQueueConnections } = await import('../../apps/api/dist/queue/redis.js');
 const { hashPassword } = await import('../../apps/api/dist/lib/password.js');
+const { deleteUserAccountSafely } = await import(
+  '../../apps/api/dist/modules/account/account.service.js'
+);
+const { deleteUserProjectSafely } = await import(
+  '../../apps/api/dist/modules/projects/projects.service.js'
+);
 const {
   approveScriptVersion,
   approveStoryboardVersion,
@@ -65,7 +72,11 @@ try {
               callToAction: 'Follow now',
               keyPoints: ['Hook viewers', 'Deliver step-by-step value'],
             }),
-            usageMetadata: { promptTokenCount: 100, candidatesTokenCount: 80 },
+            usageMetadata: {
+              promptTokenCount: 100,
+              candidatesTokenCount: 80,
+              thoughtsTokenCount: 120,
+            },
           };
         },
       },
@@ -87,8 +98,41 @@ try {
     );
     assert.equal(res.data.refinedTopic, 'Mock topic');
     assert.ok(capturedParams.config.systemInstruction.includes('<USER_BRIEF_DATA>'));
+    assert.equal(capturedParams.config.maxOutputTokens, shared.MAX_TEXT_STAGE_OUTPUT_TOKENS);
     assert.equal(capturedParams.config.temperature, undefined);
     assert.equal(capturedParams.config.topP, undefined);
+    assert.equal(res.usage.candidateTokens, 80);
+    assert.equal(res.usage.thinkingTokens, 120);
+    assert.equal(res.usage.outputTokens, 200);
+    assert.equal(
+      res.usage.actualCostUsd,
+      shared.calculateActualTextCostUsd('gemini-3.5-flash-lite', 100, 200),
+    );
+    const maxReserved = shared.estimateMaxTextStageCostUsd('gemini-3.5-flash-lite');
+    const maxActualBound = shared.calculateActualTextCostUsd(
+      'gemini-3.5-flash-lite',
+      shared.MAX_TEXT_STAGE_INPUT_TOKENS,
+      shared.MAX_TEXT_STAGE_OUTPUT_TOKENS,
+    );
+    assert.ok(maxReserved >= maxActualBound);
+
+    assert.throws(
+      () => new GeminiTextProvider('gemini-2.5-pro', mockOkClient),
+      /unpriced/i,
+    );
+    assert.throws(
+      () => new GeminiTextProvider('unknown-custom-model', mockOkClient),
+      /unpriced/i,
+    );
+    assert.throws(() => shared.estimateMaxTextStageCostUsd('gemini-2.5-pro'), /unpriced/i);
+    assert.throws(() => shared.calculateActualTextCostUsd('unknown-model', 10, 10), /unpriced/i);
+    assert.throws(() =>
+      shared.parseApiEnv({
+        NODE_ENV: 'development',
+        DATABASE_URL: 'postgresql://u:p@localhost:5432/db',
+        GEMINI_TEXT_MODEL: 'gemini-2.5-pro',
+      }),
+    );
 
     const blockedClient = {
       models: {
@@ -506,6 +550,243 @@ try {
     env.AI_GENERATION_ENABLED = savedSwitch;
   }
   console.log('[PASS] Per-project regen cap, daily budget cap, and kill switch enforced');
+
+  // 12. Migration 005 hardening: column-level parent SET NULL, scene storyboard_id lock,
+  //     job_id -> NULL on approved & superseded rows, plus project/account deletion cleanup
+  {
+    const fkProj = await query(
+      `INSERT INTO projects (user_id, project_type, title, duration_preset_sec, aspect_ratio)
+       VALUES ($1, 'video_reel', '005 Lifecycle & Delete Check', 30, '9:16') RETURNING id`,
+      [user1Id],
+    );
+    const fkProjId = fkProj.rows[0].id;
+
+    // A.1a: parent_script_id ON DELETE SET NULL keeps user_id non-null
+    const sParent = await query(
+      `INSERT INTO scripts (user_id, project_id, version, title, hook, body, cta, full_narration, estimated_duration_sec, word_count, source)
+       VALUES ($1, $2, 1, 'Draft Parent', 'Hook text', 'Body text for validation.', 'CTA', 'Hook text Body text for validation. CTA', 30, 30, 'ai')
+       RETURNING id`,
+      [user1Id, fkProjId],
+    );
+    const sChild = await query(
+      `INSERT INTO scripts (user_id, project_id, parent_script_id, version, title, hook, body, cta, full_narration, estimated_duration_sec, word_count, source)
+       VALUES ($1, $2, $3, 2, 'Child Edit', 'Hook text', 'Body text for validation.', 'CTA', 'Hook text Body text for validation. CTA', 30, 30, 'user_edit')
+       RETURNING id`,
+      [user1Id, fkProjId, sParent.rows[0].id],
+    );
+    await query(`DELETE FROM scripts WHERE id = $1`, [sParent.rows[0].id]);
+    const sChildAfter = await query(
+      `SELECT user_id, parent_script_id FROM scripts WHERE id = $1`,
+      [sChild.rows[0].id],
+    );
+    assert.equal(sChildAfter.rows[0].user_id, user1Id);
+    assert.equal(sChildAfter.rows[0].parent_script_id, null);
+
+    // Approve sChild cleanly, then test parent_storyboard_id ON DELETE SET NULL + job_id -> NULL
+    await query(
+      `UPDATE scripts SET is_approved = TRUE, approved_at = NOW() WHERE id = $1`,
+      [sChild.rows[0].id],
+    );
+    const bParent = await query(
+      `INSERT INTO storyboards (user_id, project_id, script_id, version, total_duration_sec, scene_count, source)
+       VALUES ($1, $2, $3, 1, 30, 1, 'ai') RETURNING id`,
+      [user1Id, fkProjId, sChild.rows[0].id],
+    );
+    const bChild = await query(
+      `INSERT INTO storyboards (user_id, project_id, script_id, parent_storyboard_id, version, total_duration_sec, scene_count, source)
+       VALUES ($1, $2, $3, $4, 2, 30, 1, 'user_edit') RETURNING id`,
+      [user1Id, fkProjId, sChild.rows[0].id, bParent.rows[0].id],
+    );
+    // A.2: Changing storyboard_id on an existing scene must fail even when both storyboards are unapproved
+    const draftScene = await query(
+      `INSERT INTO storyboard_scenes (user_id, project_id, storyboard_id, scene_order, narration_text, visual_prompt, motion_preset, estimated_duration_sec)
+       VALUES ($1, $2, $3, 1, 'Narration 1', 'Visual prompt 1', 'zoom_in', 30) RETURNING id`,
+      [user1Id, fkProjId, bParent.rows[0].id],
+    );
+    await assert.rejects(
+      query(`UPDATE storyboard_scenes SET storyboard_id = $1 WHERE id = $2`, [
+        bChild.rows[0].id,
+        draftScene.rows[0].id,
+      ]),
+      (err) => err?.code === '42501',
+    );
+    await query(`DELETE FROM storyboards WHERE id = $1`, [bParent.rows[0].id]);
+    const bChildAfter = await query(
+      `SELECT user_id, parent_storyboard_id FROM storyboards WHERE id = $1`,
+      [bChild.rows[0].id],
+    );
+    assert.equal(bChildAfter.rows[0].user_id, user1Id);
+    assert.equal(bChildAfter.rows[0].parent_storyboard_id, null);
+
+    // A.3 + A.4: Build a project with BOTH approved and superseded scripts & storyboards linked to generation_jobs,
+    // verify job deletion clears job_id to NULL cleanly on locked rows while all other updates remain blocked,
+    // and verify deleting the project cleanly removes all rows.
+    const j1 = await query(
+      `INSERT INTO generation_jobs (user_id, project_id, job_type, idempotency_key, status, current_stage)
+       VALUES ($1, $2, 'video_generation', $3, 'COMPLETED', 'P4') RETURNING id`,
+      [user1Id, fkProjId, `fk-job1-${runId}`],
+    );
+    const j2 = await query(
+      `INSERT INTO generation_jobs (user_id, project_id, job_type, idempotency_key, status, current_stage)
+       VALUES ($1, $2, 'video_generation', $3, 'COMPLETED', 'P4') RETURNING id`,
+      [user1Id, fkProjId, `fk-job2-${runId}`],
+    );
+    // Approve bChild with j1 while sChild is still approved, then supersede both
+    await query(
+      `UPDATE storyboards SET job_id = $1, is_approved = TRUE, approved_at = NOW() WHERE id = $2`,
+      [j1.rows[0].id, bChild.rows[0].id],
+    );
+    await query(`UPDATE storyboards SET is_approved = FALSE, superseded_at = NOW() WHERE id = $1`, [
+      bChild.rows[0].id,
+    ]);
+
+    // Create script v3 linked to j1, approve -> supersede -> create script v4 linked to j2, approve
+    const sSup = await query(
+      `INSERT INTO scripts (user_id, project_id, job_id, version, title, hook, body, cta, full_narration, estimated_duration_sec, word_count, source, is_approved, approved_at)
+       VALUES ($1, $2, $3, 3, 'Sup Script', 'Hook text', 'Body text.', 'CTA', 'Hook text Body text. CTA', 30, 30, 'ai', FALSE, NOW())
+       RETURNING id`,
+      [user1Id, fkProjId, j1.rows[0].id],
+    );
+    await query(
+      `UPDATE scripts SET is_approved = FALSE, superseded_at = NOW() WHERE id = $1`,
+      [sChild.rows[0].id],
+    );
+    await query(
+      `UPDATE scripts SET is_approved = TRUE, approved_at = NOW() WHERE id = $1`,
+      [sSup.rows[0].id],
+    );
+    const sApp = await query(
+      `INSERT INTO scripts (user_id, project_id, job_id, parent_script_id, version, title, hook, body, cta, full_narration, estimated_duration_sec, word_count, source)
+       VALUES ($1, $2, $3, $4, 4, 'App Script', 'Hook text', 'Body text.', 'CTA', 'Hook text Body text. CTA', 30, 30, 'user_edit')
+       RETURNING id`,
+      [user1Id, fkProjId, j2.rows[0].id, sSup.rows[0].id],
+    );
+    await query(`UPDATE scripts SET is_approved = FALSE, superseded_at = NOW() WHERE id = $1`, [
+      sSup.rows[0].id,
+    ]);
+    await query(`UPDATE scripts SET is_approved = TRUE, approved_at = NOW() WHERE id = $1`, [
+      sApp.rows[0].id,
+    ]);
+
+    const bApp = await query(
+      `INSERT INTO storyboards (user_id, project_id, script_id, job_id, parent_storyboard_id, version, total_duration_sec, scene_count, source)
+       VALUES ($1, $2, $3, $4, $5, 3, 30, 1, 'user_edit') RETURNING id`,
+      [user1Id, fkProjId, sApp.rows[0].id, j2.rows[0].id, bChild.rows[0].id],
+    );
+    await query(
+      `INSERT INTO storyboard_scenes (user_id, project_id, storyboard_id, scene_order, narration_text, visual_prompt, motion_preset, estimated_duration_sec)
+       VALUES ($1, $2, $3, 1, 'App Scene', 'App visual', 'zoom_in', 30)`,
+      [user1Id, fkProjId, bApp.rows[0].id],
+    );
+    await query(`UPDATE storyboards SET is_approved = TRUE, approved_at = NOW() WHERE id = $1`, [
+      bApp.rows[0].id,
+    ]);
+
+    // Any other job_id update (or changing title while clearing job_id) MUST fail
+    await assert.rejects(
+      query(`UPDATE scripts SET job_id = NULL, title = 'Tamper' WHERE id = $1`, [sApp.rows[0].id]),
+      (err) => err?.code === '42501',
+    );
+    await assert.rejects(
+      query(`UPDATE storyboards SET job_id = NULL, total_duration_sec = 40 WHERE id = $1`, [
+        bApp.rows[0].id,
+      ]),
+      (err) => err?.code === '42501',
+    );
+
+    // Deleting the generation_jobs clears job_id -> NULL cleanly on approved & superseded scripts/storyboards!
+    await query(`DELETE FROM generation_jobs WHERE id = ANY($1::uuid[])`, [
+      [j1.rows[0].id, j2.rows[0].id],
+    ]);
+    const clearedCheck = await query(
+      `SELECT
+         (SELECT job_id FROM scripts WHERE id = $1) AS sup_s_job,
+         (SELECT job_id FROM scripts WHERE id = $2) AS app_s_job,
+         (SELECT job_id FROM storyboards WHERE id = $3) AS sup_b_job,
+         (SELECT job_id FROM storyboards WHERE id = $4) AS app_b_job`,
+      [sSup.rows[0].id, sApp.rows[0].id, bChild.rows[0].id, bApp.rows[0].id],
+    );
+    assert.equal(clearedCheck.rows[0].sup_s_job, null);
+    assert.equal(clearedCheck.rows[0].app_s_job, null);
+    assert.equal(clearedCheck.rows[0].sup_b_job, null);
+    assert.equal(clearedCheck.rows[0].app_b_job, null);
+
+    // Setting job_id back from NULL -> UUID on locked row MUST fail!
+    const j3 = await query(
+      `INSERT INTO generation_jobs (user_id, project_id, job_type, idempotency_key, status, current_stage)
+       VALUES ($1, $2, 'video_generation', $3, 'COMPLETED', 'P4') RETURNING id`,
+      [user1Id, fkProjId, `fk-job3-${runId}`],
+    );
+    await assert.rejects(
+      query(`UPDATE scripts SET job_id = $1 WHERE id = $2`, [j3.rows[0].id, sApp.rows[0].id]),
+      (err) => err?.code === '42501',
+    );
+    await assert.rejects(
+      query(`UPDATE storyboards SET job_id = $1 WHERE id = $2`, [j3.rows[0].id, bChild.rows[0].id]),
+      (err) => err?.code === '42501',
+    );
+
+    // Deleting a project containing both approved AND superseded scripts & storyboards succeeds!
+    const delProjRes = await deleteUserProjectSafely(user1Id, fkProjId);
+    assert.equal(delProjRes.deleted, true);
+    const leftProjScripts = await query(
+      `SELECT COUNT(*)::int AS cnt FROM scripts WHERE project_id = $1`,
+      [fkProjId],
+    );
+    assert.equal(leftProjScripts.rows[0].cnt, 0);
+
+    // Account deletion on a separate user owning a project with approved + superseded scripts & storyboards + linked job!
+    const acctPw = 'AcctDelete005!';
+    const acctHash = await hashPassword(acctPw);
+    const acctEmail = `p3b_del_${runId}@example.com`;
+    createdEmails.push(acctEmail);
+    const acctUser = await query(
+      `INSERT INTO users (email, password_hash, is_verified, verified_at) VALUES ($1, $2, TRUE, NOW()) RETURNING id`,
+      [acctEmail, acctHash],
+    );
+    const acctUserId = acctUser.rows[0].id;
+    const acctProj = await query(
+      `INSERT INTO projects (user_id, project_type, title, topic, context, duration_preset_sec, aspect_ratio, visual_style)
+       VALUES ($1, 'video_reel', 'Account Cascade Reel', 'Cascade topic', 'Context', 30, '9:16', 'cinematic') RETURNING id`,
+      [acctUserId],
+    );
+    const acctProjId = acctProj.rows[0].id;
+    const aj1 = await triggerGenerateScriptJob(acctUserId, acctProjId, `acct-j1-${runId}`, {
+      enqueueFn: fakeEnqueue,
+    });
+    await executeStudioJob(aj1.job.id);
+    const st1 = await getProjectStudioState(acctUserId, acctProjId);
+    await approveScriptVersion(acctUserId, acctProjId, st1.scripts[0].id);
+    const ab1 = await triggerGenerateStoryboardJob(acctUserId, acctProjId, `acct-b1-${runId}`, {
+      enqueueFn: fakeEnqueue,
+    });
+    await executeStudioJob(ab1.job.id);
+    const st2 = await getProjectStudioState(acctUserId, acctProjId);
+    await approveStoryboardVersion(acctUserId, acctProjId, st2.storyboards[0].id);
+
+    // Supersede both with v2 approved script & v2 approved storyboard before deleting account
+    const aj2 = await triggerGenerateScriptJob(acctUserId, acctProjId, `acct-j2-${runId}`, {
+      enqueueFn: fakeEnqueue,
+    });
+    await executeStudioJob(aj2.job.id);
+    const st3 = await getProjectStudioState(acctUserId, acctProjId);
+    await approveScriptVersion(acctUserId, acctProjId, st3.scripts[0].id);
+    const ab2 = await triggerGenerateStoryboardJob(acctUserId, acctProjId, `acct-b2-${runId}`, {
+      enqueueFn: fakeEnqueue,
+    });
+    await executeStudioJob(ab2.job.id);
+    const st4 = await getProjectStudioState(acctUserId, acctProjId);
+    await approveStoryboardVersion(acctUserId, acctProjId, st4.storyboards[0].id);
+
+    const delAcctRes = await deleteUserAccountSafely(acctUserId, acctPw);
+    assert.equal(delAcctRes.deleted, true);
+    const acctLeftovers = await query(
+      `SELECT COUNT(*)::int AS cnt FROM scripts WHERE user_id = $1`,
+      [acctUserId],
+    );
+    assert.equal(acctLeftovers.rows[0].cnt, 0);
+    console.log('[PASS] 005 column SET NULL, scene lock, job_id->NULL on locked rows, and project/account cascade deletions verified');
+  }
 } finally {
   if (createdEmails.length > 0) {
     await query(

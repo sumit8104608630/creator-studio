@@ -46,7 +46,7 @@ CREATE TABLE scripts (
   CONSTRAINT fk_scripts_project_owner
     FOREIGN KEY (user_id, project_id) REFERENCES projects(user_id, id) ON DELETE CASCADE,
   CONSTRAINT fk_scripts_parent_owner
-    FOREIGN KEY (user_id, parent_script_id) REFERENCES scripts(user_id, id) ON DELETE SET NULL,
+    FOREIGN KEY (user_id, parent_script_id) REFERENCES scripts(user_id, id) ON DELETE SET NULL (parent_script_id),
   CONSTRAINT uq_scripts_project_version UNIQUE (project_id, version),
   CONSTRAINT chk_scripts_version CHECK (version >= 1),
   CONSTRAINT chk_scripts_source CHECK (source IN ('ai', 'user_edit')),
@@ -74,15 +74,15 @@ CREATE TRIGGER trg_scripts_updated_at
   FOR EACH ROW
   EXECUTE FUNCTION set_updated_at();
 
--- Enforce immutability of locked/approved script versions; allow only approval rotation
--- (marking is_approved = FALSE + superseded_at = NOW() when a newer version is approved).
+-- Enforce immutability of locked/approved script versions; allow only:
+--   1) approval rotation (is_approved = TRUE -> FALSE with superseded_at = NOW()), OR
+--   2) job_id cleared from non-NULL to NULL when its referenced generation_job is deleted.
 CREATE OR REPLACE FUNCTION prevent_locked_script_mutation()
 RETURNS TRIGGER AS $$
 BEGIN
   IF OLD.is_approved = TRUE OR OLD.superseded_at IS NOT NULL THEN
     IF NEW.user_id IS DISTINCT FROM OLD.user_id
        OR NEW.project_id IS DISTINCT FROM OLD.project_id
-       OR NEW.job_id IS DISTINCT FROM OLD.job_id
        OR NEW.parent_script_id IS DISTINCT FROM OLD.parent_script_id
        OR NEW.version IS DISTINCT FROM OLD.version
        OR NEW.title IS DISTINCT FROM OLD.title
@@ -93,9 +93,23 @@ BEGIN
        OR NEW.estimated_duration_sec IS DISTINCT FROM OLD.estimated_duration_sec
        OR NEW.word_count IS DISTINCT FROM OLD.word_count
        OR NEW.enhanced_brief IS DISTINCT FROM OLD.enhanced_brief
-       OR NEW.source IS DISTINCT FROM OLD.source THEN
+       OR NEW.source IS DISTINCT FROM OLD.source
+       OR NEW.approved_at IS DISTINCT FROM OLD.approved_at THEN
       RAISE EXCEPTION 'Approved or superseded script versions are immutable; create a new version instead'
         USING ERRCODE = '42501';
+    END IF;
+
+    IF NEW.job_id IS DISTINCT FROM OLD.job_id THEN
+      IF NOT (
+        OLD.job_id IS NOT NULL
+        AND NEW.job_id IS NULL
+        AND NEW.is_approved IS NOT DISTINCT FROM OLD.is_approved
+        AND NEW.superseded_at IS NOT DISTINCT FROM OLD.superseded_at
+      ) THEN
+        RAISE EXCEPTION 'Locked script job_id may only change from a value to NULL on job deletion'
+          USING ERRCODE = '42501';
+      END IF;
+      RETURN NEW;
     END IF;
 
     IF OLD.superseded_at IS NOT NULL THEN
@@ -143,7 +157,7 @@ CREATE TABLE storyboards (
   CONSTRAINT fk_storyboards_script_owner
     FOREIGN KEY (user_id, script_id) REFERENCES scripts(user_id, id) ON DELETE CASCADE,
   CONSTRAINT fk_storyboards_parent_owner
-    FOREIGN KEY (user_id, parent_storyboard_id) REFERENCES storyboards(user_id, id) ON DELETE SET NULL,
+    FOREIGN KEY (user_id, parent_storyboard_id) REFERENCES storyboards(user_id, id) ON DELETE SET NULL (parent_storyboard_id),
   CONSTRAINT uq_storyboards_project_version UNIQUE (project_id, version),
   CONSTRAINT chk_storyboards_version CHECK (version >= 1),
   CONSTRAINT chk_storyboards_duration CHECK (total_duration_sec BETWEEN 15 AND 90),
@@ -193,19 +207,40 @@ BEGIN
     IF NEW.user_id IS DISTINCT FROM OLD.user_id
        OR NEW.project_id IS DISTINCT FROM OLD.project_id
        OR NEW.script_id IS DISTINCT FROM OLD.script_id
-       OR NEW.job_id IS DISTINCT FROM OLD.job_id
        OR NEW.parent_storyboard_id IS DISTINCT FROM OLD.parent_storyboard_id
        OR NEW.version IS DISTINCT FROM OLD.version
        OR NEW.total_duration_sec IS DISTINCT FROM OLD.total_duration_sec
        OR NEW.scene_count IS DISTINCT FROM OLD.scene_count
-       OR NEW.source IS DISTINCT FROM OLD.source THEN
+       OR NEW.source IS DISTINCT FROM OLD.source
+       OR NEW.approved_at IS DISTINCT FROM OLD.approved_at THEN
       RAISE EXCEPTION 'Approved or superseded storyboard versions are immutable; create a new version instead'
         USING ERRCODE = '42501';
     END IF;
 
-    IF OLD.superseded_at IS NOT NULL AND NEW.is_approved = TRUE THEN
-      RAISE EXCEPTION 'Superseded storyboard versions cannot be re-approved'
-        USING ERRCODE = '42501';
+    IF NEW.job_id IS DISTINCT FROM OLD.job_id THEN
+      IF NOT (
+        OLD.job_id IS NOT NULL
+        AND NEW.job_id IS NULL
+        AND NEW.is_approved IS NOT DISTINCT FROM OLD.is_approved
+        AND NEW.superseded_at IS NOT DISTINCT FROM OLD.superseded_at
+        AND NEW.is_outdated IS NOT DISTINCT FROM OLD.is_outdated
+        AND NEW.outdated_reason IS NOT DISTINCT FROM OLD.outdated_reason
+      ) THEN
+        RAISE EXCEPTION 'Locked storyboard job_id may only change from a value to NULL on job deletion'
+          USING ERRCODE = '42501';
+      END IF;
+      RETURN NEW;
+    END IF;
+
+    IF OLD.superseded_at IS NOT NULL THEN
+      IF NEW.is_approved = TRUE OR NEW.superseded_at IS DISTINCT FROM OLD.superseded_at THEN
+        RAISE EXCEPTION 'Superseded storyboard versions cannot be modified or re-approved'
+          USING ERRCODE = '42501';
+      END IF;
+      IF NOT (NEW.is_outdated = TRUE) THEN
+        RAISE EXCEPTION 'Superseded storyboard versions are locked'
+          USING ERRCODE = '42501';
+      END IF;
     END IF;
 
     IF OLD.is_approved = TRUE AND NOT (
@@ -267,6 +302,11 @@ DECLARE
   board_approved BOOLEAN;
   board_superseded TIMESTAMPTZ;
 BEGIN
+  IF TG_OP = 'UPDATE' AND NEW.storyboard_id IS DISTINCT FROM OLD.storyboard_id THEN
+    RAISE EXCEPTION 'Cannot change storyboard_id on an existing storyboard scene'
+      USING ERRCODE = '42501';
+  END IF;
+
   IF TG_OP = 'DELETE' THEN
     target_board_id := OLD.storyboard_id;
   ELSE
