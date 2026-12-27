@@ -25,6 +25,7 @@ import type { RootState } from '@/store';
 import { apiRequest } from '@/lib/apiClient';
 import { UPLOAD_LIMITS_HINT, validateClientUploadSelection } from '@/lib/uploadValidation';
 import { AppShell } from '@/components/workspace/AppShell';
+import { ScriptStoryboardStudio } from '@/components/studio/ScriptStoryboardStudio';
 
 export default function ProjectDetailPage() {
   const params = useParams<{ id: string }>();
@@ -44,6 +45,7 @@ export default function ProjectDetailPage() {
   const [deletingProject, setDeletingProject] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [hasUnsavedStudioChanges, setHasUnsavedStudioChanges] = useState(false);
 
   const loadWorkspace = useCallback(async () => {
     setLoading(true);
@@ -183,6 +185,7 @@ export default function ProjectDetailPage() {
       }
       onManualRefresh={() => void loadWorkspace()}
       refreshing={loading}
+      hasUnsavedChanges={hasUnsavedStudioChanges}
     >
       {error && (
         <p className="mb-4 rounded-lg border border-red-500/30 bg-red-500/10 px-3.5 py-2.5 text-xs text-red-300">
@@ -200,6 +203,15 @@ export default function ProjectDetailPage() {
       ) : project ? (
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-5">
           <section className="min-w-0 space-y-6 lg:col-span-3">
+            {project.projectType === 'video_reel' && (
+              <ScriptStoryboardStudio
+                projectId={project.id}
+                durationPresetSec={project.durationPresetSec}
+                onRefreshParent={loadWorkspace}
+                onDirtyChange={setHasUnsavedStudioChanges}
+              />
+            )}
+
             <form
               onSubmit={(e) => void handleSaveProject(e)}
               className="rounded-xl border border-white/10 bg-[#121622] p-6"
@@ -516,9 +528,9 @@ export default function ProjectDetailPage() {
             <div className="rounded-xl border border-violet-500/25 bg-[#121622] p-6">
               <h2 className="text-base font-semibold text-white">Generation Pipeline Status</h2>
               <p className="mt-2 text-xs leading-relaxed text-slate-400">
-                Phase 2 establishes authenticated project storage and media isolation. Script
-                generation, storyboard approval, AI visual/voice generation, and Remotion rendering
-                will activate in Phases 3–6.
+                {project.projectType === 'video_reel'
+                  ? 'Phase 3B active: Gemini Brief Enhancement, Script, and Animated-Stills Storyboard approval gates are enabled. Visuals, ElevenLabs voiceover, and Remotion video rendering will activate in Phase 4+.'
+                  : 'Instagram Image Post pipeline is queued for Phase 4. Project media assets and workspace settings are active.'}
               </p>
             </div>
 

@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { FolderKanban, ImageIcon, LogOut, RefreshCw, Settings } from 'lucide-react';
 import type { AppDispatch, RootState } from '@/store';
@@ -16,6 +16,7 @@ interface AppShellProps {
   subtitle?: string;
   onManualRefresh?: () => void;
   refreshing?: boolean;
+  hasUnsavedChanges?: boolean;
   children: ReactNode;
 }
 
@@ -30,12 +31,14 @@ export function AppShell({
   subtitle,
   onManualRefresh,
   refreshing = false,
+  hasUnsavedChanges = false,
   children,
 }: AppShellProps) {
   const pathname = usePathname();
   const router = useRouter();
   const dispatch = useDispatch<AppDispatch>();
   const { user, status } = useSelector((state: RootState) => state.auth);
+  const [pendingLeaveHref, setPendingLeaveHref] = useState<string | null>(null);
 
   useEffect(() => {
     if (status === 'idle') {
@@ -81,6 +84,12 @@ export function AppShell({
                   <Link
                     key={item.href}
                     href={item.href}
+                    onClick={(e) => {
+                      if (hasUnsavedChanges) {
+                        e.preventDefault();
+                        setPendingLeaveHref(item.href);
+                      }
+                    }}
                     className={cn(
                       'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors',
                       active
@@ -130,6 +139,44 @@ export function AppShell({
         </div>
         {children}
       </main>
+
+      {pendingLeaveHref && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="nav-unsaved-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
+        >
+          <div className="w-full max-w-md space-y-4 rounded-xl border border-amber-500/40 bg-[#121622] p-5 text-xs text-slate-200 shadow-2xl">
+            <h3 id="nav-unsaved-title" className="text-sm font-semibold text-white">
+              Leave Page Without Saving?
+            </h3>
+            <p className="leading-relaxed text-slate-300">
+              You have unsaved edits in your Script or Storyboard workspace. Leaving now will discard your unsaved changes.
+            </p>
+            <div className="flex flex-wrap justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setPendingLeaveHref(null)}
+                className="creatiq-btn-secondary px-3 py-1.5 text-xs"
+              >
+                Stay Here
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const dest = pendingLeaveHref;
+                  setPendingLeaveHref(null);
+                  router.push(dest);
+                }}
+                className="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-red-700"
+              >
+                Leave & Discard
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
