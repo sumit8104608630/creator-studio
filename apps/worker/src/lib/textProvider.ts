@@ -152,12 +152,25 @@ const STORYBOARD_JSON_SCHEMA = {
  * strictly as inert data.
  */
 export function buildUntrustedUserDataPayload(data: Record<string, unknown>): string {
+  const stripControlChars = (input: string): string => {
+    let out = '';
+    for (let i = 0; i < input.length; i += 1) {
+      const code = input.charCodeAt(i);
+      const isDisallowed =
+        (code >= 0 && code <= 8) ||
+        code === 11 ||
+        code === 12 ||
+        (code >= 14 && code <= 31);
+      out += isDisallowed ? ' ' : input[i]!;
+    }
+    return out;
+  };
+
   const cleanString = (val: unknown): unknown => {
     if (typeof val !== 'string') return val;
-    return val
-      .replace(/<\/?\s*USER_BRIEF_DATA\s*>/gi, '[delimiter]')
-      .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, ' ')
-      .trim();
+    return stripControlChars(
+      val.replace(/<\/?\s*USER_BRIEF_DATA\s*>/gi, '[delimiter]'),
+    ).trim();
   };
 
   const sanitized: Record<string, unknown> = {};
