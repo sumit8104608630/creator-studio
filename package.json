@@ -21,6 +21,7 @@
     "test:phase2": "node tests/integration/verify_phase2.mjs",
     "test:phase3a": "node tests/integration/verify_phase3a.mjs",
     "test:phase3a:unit": "node tests/integration/verify_phase3a_unit.mjs",
+    "test:phase3b": "node tests/integration/verify_phase3b.mjs",
     "test:cloudinary": "node tests/integration/verify_cloudinary.mjs",
     "test:cloudinary:sdk": "node tests/integration/verify_cloudinary_live_sdk.mjs",
     "test:e2e": "playwright test"
