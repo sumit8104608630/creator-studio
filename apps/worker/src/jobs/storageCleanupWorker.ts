@@ -220,6 +220,7 @@ export function startStorageCleanupWorker(connection: Redis): {
     },
     {
       connection,
+      prefix: env.QUEUE_PREFIX,
       concurrency: 1,
     },
   );

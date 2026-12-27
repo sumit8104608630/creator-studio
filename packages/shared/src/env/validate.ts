@@ -18,6 +18,7 @@ const baseBackendSchema = z.object({
   REDIS_HOST: z.string().min(1).default('127.0.0.1'),
   REDIS_PORT: z.coerce.number().int().min(1).max(65535).default(6379),
   REDIS_PASSWORD: z.string().optional().default(''),
+  QUEUE_PREFIX: z.string().min(1).default('bull'),
   EMAIL_MOCK_MODE: booleanFromEnv.default(true),
   EMAIL_SERVICE_URL: z.string().optional().default(''),
   EMAIL_SERVICE_API_KEY: z.string().optional().default(''),

@@ -61,6 +61,7 @@ export function startHealthWorker(connection: Redis): Worker {
     },
     {
       connection,
+      prefix: env.QUEUE_PREFIX,
       concurrency: env.WORKER_RENDER_CONCURRENCY,
     },
   );

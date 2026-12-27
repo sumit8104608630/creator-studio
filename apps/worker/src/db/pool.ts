@@ -24,6 +24,10 @@ export async function query<T extends QueryResultRow = QueryResultRow>(
 
 export async function withTransaction<T>(fn: (client: PoolClient) => Promise<T>): Promise<T> {
   const client = await pool.connect();
+  const onError = (err: Error) => {
+    logger.warn('Worker PostgreSQL checked-out client error', { error: err.message });
+  };
+  client.on('error', onError);
   try {
     await client.query('BEGIN');
     const result = await fn(client);
@@ -33,6 +37,7 @@ export async function withTransaction<T>(fn: (client: PoolClient) => Promise<T>)
     await client.query('ROLLBACK').catch(() => undefined);
     throw err;
   } finally {
+    client.removeListener('error', onError);
     client.release();
   }
 }

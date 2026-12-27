@@ -33,22 +33,27 @@ redisConnection.on('error', (err) => {
 
 export const systemHealthQueue = new Queue(SYSTEM_QUEUES.HEALTH, {
   connection: redisConnection,
+  prefix: env.QUEUE_PREFIX,
 });
 
 export const storageCleanupQueue = new Queue(SYSTEM_QUEUES.CLEANUP, {
   connection: redisConnection,
+  prefix: env.QUEUE_PREFIX,
 });
 
 export const videoPipelineQueue = new Queue(SYSTEM_QUEUES.VIDEO_PIPELINE, {
   connection: redisConnection,
+  prefix: env.QUEUE_PREFIX,
 });
 
 export const socialRenderQueue = new Queue(SYSTEM_QUEUES.SOCIAL_RENDER, {
   connection: redisConnection,
+  prefix: env.QUEUE_PREFIX,
 });
 
 export const fakeTestQueue = new Queue(SYSTEM_QUEUES.FAKE_TEST, {
   connection: redisConnection,
+  prefix: env.QUEUE_PREFIX,
 });
 
 export function getQueueForJobType(

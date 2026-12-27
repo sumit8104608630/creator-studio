@@ -1,6 +1,7 @@
 import type { Redis } from 'ioredis';
 import { Queue } from 'bullmq';
 import { SYSTEM_QUEUES, type JobStatus, type JobType, type PipelineStageCode } from '@creatiq/shared';
+import { env } from '../config/env.js';
 import { query, pool } from '../db/pool.js';
 import { logger } from '../lib/logger.js';
 
@@ -36,6 +37,10 @@ export async function sweepPendingJobOutbox(
 ): Promise<JobOutboxSweepResult> {
   const batchSize = options.batchSize ?? 25;
   const client = await pool.connect();
+  const onClientError = (err: Error) => {
+    logger.warn('Job outbox sweeper client error', { error: err.message });
+  };
+  client.on('error', onClientError);
 
   let claimed: UnenqueuedJobRow[] = [];
   try {
@@ -81,6 +86,7 @@ export async function sweepPendingJobOutbox(
     await client.query('ROLLBACK').catch(() => undefined);
     throw err;
   } finally {
+    client.removeListener('error', onClientError);
     client.release();
   }
 
@@ -101,7 +107,10 @@ export async function sweepPendingJobOutbox(
         : jobType === 'social_post_generation'
           ? SYSTEM_QUEUES.SOCIAL_RENDER
           : SYSTEM_QUEUES.FAKE_TEST;
-    const queue = new Queue(queueName, { connection: redisConnection });
+    const queue = new Queue(queueName, {
+      connection: redisConnection,
+      prefix: env.QUEUE_PREFIX,
+    });
     queues.set(jobType, queue);
     return queue;
   };
